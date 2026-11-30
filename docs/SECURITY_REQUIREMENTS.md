@@ -99,13 +99,13 @@ send it on first contact and confirm the displayed fingerprint on both screens.
 
 ## 11. TCP message framing and size limits
 
-The values below are proposals and are fixed in Stage 3.
+Implemented in Stage 3 with these values: maximum message 1 MiB, timeout 10 seconds, at most 8 connections.
 
 | ID | Requirement | Stage |
 |---|---|---|
 | SEC-035 | Every message has a 4-byte big-endian length prefix. TCP is a byte stream, so the receiver reads exactly that many bytes. | 3 |
-| SEC-036 | A maximum message size (proposal: 64 KiB) is checked before memory is reserved. A zero or oversized length closes the connection. | 3 |
-| SEC-037 | Reads have a timeout (proposal: 10 seconds), so a silent peer cannot block the program. | 3 |
+| SEC-036 | A maximum message size (1 MiB) is checked before memory is reserved. A zero or oversized length closes the connection. | 3 |
+| SEC-037 | Receiving one frame and sending one message each have a total deadline (default 10 seconds), so a silent or slow peer cannot block the program. | 3 |
 | SEC-038 | The JSON is parsed strictly. The message type, the field names, the field types and the length of every base64 field are checked. Unknown message types are rejected. | 3 |
 | SEC-039 | The number of simultaneous connections of the CA and of the responder is limited. | 3 |
 

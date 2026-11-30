@@ -3,6 +3,11 @@ minversion = "8.0"
 testpaths = ["tests"]
 pythonpath = [".", "scripts"]
 addopts = "-ra --strict-markers"
+filterwarnings = [
+    "error::ResourceWarning",
+    "error::pytest.PytestUnraisableExceptionWarning",
+    "error::pytest.PytestUnhandledThreadExceptionWarning",
+]
 
 [tool.coverage.run]
 source = ["apps", "core", "ui"]

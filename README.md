@@ -3,10 +3,11 @@
 A Python application that lets two clients obtain certificates from a Certificate Authority and then
 establish a master key and a session key, following the three protocols given by the instructor.
 
-> **Status: Stage 2 of 12.** The repository contains the documentation, the development environment,
-> the tests and the cryptographic primitives in `core/crypto` (RSA-OAEP, RSA-PSS, AES-256-GCM, SHA-256,
-> secure random values). **No protocol, networking, certificate or GUI code exists yet, and nothing can
-> be run except the environment check and the tests.**
+> **Status: Stage 3 of 12.** The repository contains the documentation, the development environment,
+> the tests, the cryptographic primitives in `core/crypto` (RSA-OAEP, RSA-PSS, AES-256-GCM, SHA-256,
+> secure random values) and the TCP infrastructure in `core/networking` (framing, JSON messages,
+> connection, server). **No protocol, certificate or GUI code exists yet, and nothing can be run except
+> the environment check and the tests.**
 
 ## Purpose
 

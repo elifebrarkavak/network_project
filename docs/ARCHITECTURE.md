@@ -84,6 +84,13 @@ Rules for the dependencies:
 | `config` | Example settings. The real settings file is ignored by Git. | 1, 3 |
 | `scripts` | Developer tools, for example `check_environment.py` | 1 |
 
+### Wire format
+
+Every message is one frame: a 4-byte big-endian payload length (1 byte to 1 MiB), then UTF-8 JSON
+`{"version": 1, "type": "PING", "payload": {}}`. Binary data goes into the payload as strict Base64. A
+connection is closed after any framing, timeout or message error. `core/networking` knows nothing about
+cryptography or protocols. A TCP connection is neither encrypted nor authenticated by itself.
+
 ### Client 1 and Client 2 share their code
 
 Client 1 and Client 2 differ only in their role (initiator or responder) and in their default settings.
@@ -103,7 +110,7 @@ python -m apps.client_b
 - `config/settings.example.toml` is committed. It lists the address and port of the CA and of Client 2.
 - Each computer copies it to `config/settings.toml`, which is ignored by Git, and edits the addresses.
 - `.env.example` lists optional environment variables for the same purpose.
-- Nothing reads these files yet. The loader is planned for Stage 3.
+- Nothing reads these files yet. The loader is planned for Stage 4.
 - No address, port or path is written in the code. Paths are built with `pathlib` from the project root.
 
 Ports 5000 and 7000 are not used because macOS uses them for AirPlay Receiver.

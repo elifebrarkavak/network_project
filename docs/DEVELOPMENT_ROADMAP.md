@@ -9,7 +9,7 @@ Status values: `PLANNED`, `IN_PROGRESS`, `READY_FOR_MANUAL_VERIFICATION`, `COMPL
 |---|---|---|
 | 1 | Project Analysis and Environment Setup | COMPLETED |
 | 2 | Cryptographic Infrastructure | COMPLETED |
-| 3 | TCP Networking Infrastructure | PLANNED |
+| 3 | TCP Networking Infrastructure | COMPLETED |
 | 4 | Certificate Authority | PLANNED |
 | 5 | Certificate Exchange and Verification | PLANNED |
 | 6 | Master Key Establishment Protocol | PLANNED |
@@ -92,23 +92,22 @@ SEC-043. No custom cryptography.
 
 ## Stage 3: TCP Networking Infrastructure
 
-**Status:** PLANNED
+**Status:** COMPLETED
 
 **Objective:** Send and receive framed JSON messages over TCP between processes.
 
 **Scope:**
-- `core/networking`: server, client, length-prefixed framing, JSON message codec, limits, timeouts.
-- The loader for `config/settings.toml`.
-- No cryptography and no protocol logic.
+- `core/networking`: server, client connection, length-prefixed framing, JSON message codec, limits, timeouts.
+- No cryptography, no protocol logic and no settings loader (that moves to Stage 4).
 
-**Dependencies:** Stage 1 approved.
+**Dependencies:** Stage 1 completed.
 
-**Expected deliverables:** The networking modules, the settings loader, and loopback tests.
+**Expected deliverables:** The networking modules and loopback tests.
 
 **Acceptance criteria:**
 - Messages of different sizes arrive intact, also when TCP splits them.
 - Oversized, truncated and malformed messages are rejected without a crash.
-- Addresses and ports come from the settings.
+- Addresses and ports are parameters. Port 0 lets the system choose a free port.
 
 **Automated tests:** Loopback integration tests, framing unit tests, timeout test, oversized length test,
 malformed JSON test.
@@ -126,6 +125,7 @@ malformed JSON test.
 **Scope:**
 - `core/certificates`: certificate model, canonical serialization, signing.
 - `apps/certificate_authority`: a service that receives a public key and returns a signed certificate.
+- The loader for `config/settings.toml`.
 - No GUI yet.
 
 **Dependencies:** Stages 2 and 3. OQ-04, OQ-05, OQ-06, OQ-09 and OQ-15 decided.
