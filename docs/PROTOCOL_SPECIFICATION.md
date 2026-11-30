@@ -103,7 +103,8 @@ A holds C<sub>B</sub> and trusts PU<sub>b</sub>. B holds C<sub>A</sub> and trust
 | Unsigned certificate | A real X.509 certificate with Subject ID (common name), public key, validity period, serial number and issuer (implemented in Stage 4, OQ-04) |
 | Request to the CA (R1, R3) | A PKCS #10 request that carries PU and a signature made with PR, so the CA knows that the sender owns the key (OQ-06) |
 | T<sub>1</sub>, T<sub>2</sub> | Mapped to the start of the validity period (OQ-09) |
-| Verification | Signature check, then the checks listed in 2.1 |
+| Verification | Signature check over the TBS bytes, then the checks listed in 2.1 (implemented in Stage 5) |
+| Messages (1) and (2) | One message type, CERTIFICATE_EXCHANGE. B verifies certificate A and only then sends certificate B. The exchange does not prove that the sender owns the private key (implemented in Stage 5). |
 
 ## 3. Protocol 2: obtaining the symmetric master key Km using public keys
 

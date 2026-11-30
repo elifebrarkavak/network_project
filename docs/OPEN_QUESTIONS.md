@@ -125,11 +125,12 @@ ID, Issuer name). The Signature Algorithm ID is useful for the verifier.
 
 ### OQ-05: How the clients get the CA public key
 
-**Status:** PROPOSED
+**Status:** DECIDED
 
-**Direction (owner, Stage 4):** The CA certificate or its fingerprint is given to the clients beforehand
-over a trusted channel. A CA certificate received from the network is never trusted automatically. The CA
-exports its certificate (`--export-ca-certificate`) and prints the fingerprint. The client side is Stage 5.
+**Decision (owner, Stage 5):** The CA certificate (a local file) and its expected fingerprint reach the
+clients over a trusted channel and are set in `[trust]`. A client loads the file and checks it against the
+fingerprint; nothing is taken from the network and there is no trust on first use. A restarted CA has a new
+key, so the old trust no longer matches it.
 
 **Source:** p.2 (the verification step uses "CA's public key"); F-08.
 
@@ -232,7 +233,10 @@ plus 30 days by default) and a random serial number. No separate timestamp.
 
 ### OQ-10: Roles and who opens the connection
 
-**Status:** OPEN
+**Status:** DECIDED
+
+**Decision (owner, Stage 5):** Client 1 is Initiator A and opens the connection. Client 2 is Responder B and
+listens on a configurable address.
 
 **Source:** p.1 and p.3.
 

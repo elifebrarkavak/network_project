@@ -93,6 +93,8 @@ cryptography or protocols. A TCP connection is neither encrypted nor authenticat
 
 CA messages: `CERTIFICATE_REQUEST {"csr": Base64 DER}`, `CERTIFICATE_RESPONSE {"certificate": Base64 DER}`,
 `ERROR {"code": "INVALID_REQUEST" | "REFUSED"}`. One request is served per connection.
+Client messages: `CERTIFICATE_EXCHANGE {"certificate": Base64 DER}`, sent by A first and answered by B
+only after B has verified the certificate of A.
 
 ### CA trust model
 
@@ -101,6 +103,10 @@ memory. A client must trust the CA certificate (or its fingerprint) before it is
 trusted channel, never from the network. The CA certifies only enrolled clients: the operator checks
 each client's public key fingerprint over a trusted channel and writes it into `[enrolled_clients]`.
 The request signature proves possession of the key. The fingerprint check ties the key to the client ID.
+The clients load the trusted CA certificate from a local file, check it against the fingerprint from
+`[trust]` and verify every certificate (their own and the one of the peer) against it
+(`core/certificates/verification.py`). The certificate exchange alone does not prove that the sender owns
+the private key.
 
 ### Client 1 and Client 2 share their code
 

@@ -3,10 +3,11 @@
 A Python application that lets two clients obtain certificates from a Certificate Authority and then
 establish a master key and a session key, following the three protocols given by the instructor.
 
-> **Status: Stage 4 of 12.** The repository contains the documentation, the development environment,
+> **Status: Stage 5 of 12.** The repository contains the documentation, the development environment,
 > the tests, the cryptographic primitives (`core/crypto`), the TCP infrastructure (`core/networking`),
-> X.509 certificates and the Certificate Authority (`core/certificates`, `apps/certificate_authority`).
-> **The clients, the key exchange protocols and the GUI do not exist yet.**
+> X.509 certificates, the Certificate Authority and the first protocol: certificate request, exchange and
+> verification between Client A and Client B (terminal applications).
+> **The Master Key and Session Key protocols and the GUI do not exist yet.**
 
 ## Purpose
 
@@ -122,7 +123,24 @@ every start. A client is certified only when its public key fingerprint is liste
 `[enrolled_clients]`; the all-zero example values match no key. Options: `--config`, `--host`, `--port`.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-Client 1 and Client 2 are not implemented yet (planned: `python -m apps.client_a`, `python -m apps.client_b`).
+### Clients and the manual enrollment flow
+
+Run everything from the project root, each program in its own terminal, with the same
+`config/settings.toml` on a single computer.
+
+1. `python -m apps.client_b` and `python -m apps.client_a`. Each creates its key pair (kept in memory only),
+   prints its public key fingerprint and waits. Do not restart them.
+2. The CA operator checks the fingerprints over a trusted channel and adds them to `[enrolled_clients]`.
+3. `python -m apps.certificate_authority --export-ca-certificate runtime/ca.pem`. It prints the CA fingerprint.
+4. Put the CA certificate path and fingerprint into `[trust]` (`ca_fingerprint = "..."`). In a real setting
+   they reach the clients over a trusted channel.
+5. Press Enter in the Client B terminal: it requests and verifies its certificate and then listens.
+6. Press Enter in the Client A terminal to request its certificate, then Enter again to exchange
+   certificates with Client B. Both clients verify the certificate of the other against the trusted CA.
+   Failed steps can be repeated with Enter. Client A ends after the exchange; stop the others with Ctrl+C.
+
+The CA creates a new key every time it starts, so after a CA restart the `[trust]` values must be replaced.
+Master Key and Session Key protocols are not implemented yet.
 
 ## Documentation
 

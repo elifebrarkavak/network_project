@@ -11,7 +11,7 @@ Status values: `PLANNED`, `IN_PROGRESS`, `READY_FOR_MANUAL_VERIFICATION`, `COMPL
 | 2 | Cryptographic Infrastructure | COMPLETED |
 | 3 | TCP Networking Infrastructure | COMPLETED |
 | 4 | Certificate Authority | COMPLETED |
-| 5 | Certificate Exchange and Verification | PLANNED |
+| 5 | Certificate Exchange and Verification | COMPLETED |
 | 6 | Master Key Establishment Protocol | PLANNED |
 | 7 | Session Key Establishment Protocol | PLANNED |
 | 8 | Graphical User Interface | PLANNED |
@@ -148,25 +148,28 @@ loopback tests of the CA server and of the real CA process.
 
 ## Stage 5: Certificate Exchange and Verification
 
-**Status:** PLANNED
+**Status:** COMPLETED
 
 **Objective:** Complete Protocol 1: clients obtain certificates and exchange and verify them.
 
 **Scope:**
-- `core/protocols`: Protocol 1 for the initiator and the responder.
-- `apps/client_a` and `apps/client_b`: entry points.
+- `core/certificates/verification.py`: verification of the trusted CA certificate and of client certificates.
+- `core/protocols/certificate_exchange.py`: messages (1) and (2), initiator and responder.
+- `apps/client_common` (settings, `Client`, terminal flow) and the entry points `apps/client_a`, `apps/client_b`.
+- No Master Key protocol, no GUI, no persistent keys.
 
 **Dependencies:** Stage 4.
 
-**Expected deliverables:** The Protocol 1 state machines, the client entry points and the tests.
+**Expected deliverables:** The verification module, the exchange protocol, the client applications and the tests.
 
 **Acceptance criteria:**
-- Both clients hold a verified certificate of the peer.
-- Wrong CA, expired certificate, wrong subject and tampered certificate are rejected.
+- Both clients obtain a verified certificate, exchange certificates and keep the verified public key of the peer in memory.
+- Wrong CA, wrong fingerprint, expired, not yet valid, wrong subject or key, CA flag, wrong key usage, other algorithms and critical extensions are rejected.
+- The exchange alone does not prove that the sender owns the private key. That is part of the next protocols.
 
-**Automated tests:** Full exchange on loopback, plus the negative cases above.
+**Automated tests:** Unit tests of verification, settings and the terminal flow; loopback tests of the full exchange and its failures; the real programs driven through their standard input.
 
-**Manual verification:** Run the CA and two clients in three terminals.
+**Manual verification:** Run the CA and two clients in three terminals (see README).
 
 **Security considerations:** SEC-006 to SEC-010, SEC-013.
 

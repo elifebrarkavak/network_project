@@ -3,6 +3,9 @@ import threading
 
 import pytest
 
+from apps.certificate_authority.server import create_server
+from apps.certificate_authority.settings import CASettings
+from core.certificates.authority import CertificateAuthority
 from core.networking.connection import Connection
 from core.networking.constants import LOOPBACK_HOST
 from core.networking.server import Server
@@ -46,3 +49,21 @@ def connect():
     yield open_connection
     for connection in connections:
         connection.close()
+
+
+@pytest.fixture
+def start_ca(enrolled_clients):
+    servers = []
+
+    def start(**overrides):
+        options = {"enrolled_clients": enrolled_clients, **overrides}
+        settings = CASettings(port=0, timeout_seconds=TEST_TIMEOUT_SECONDS, **options)
+        authority = CertificateAuthority(settings.enrolled_clients, settings.client_validity_days)
+        server = create_server(settings, authority)
+        server.start()
+        servers.append(server)
+        return server, authority
+
+    yield start
+    for server in servers:
+        server.shutdown()
