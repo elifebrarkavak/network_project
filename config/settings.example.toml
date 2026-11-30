@@ -1,0 +1,18 @@
+# Copy to config/settings.toml (ignored by Git) on each computer and edit the
+# addresses. The defaults run all three entities on one computer.
+#
+# For the three-laptop presentation use the LAN IP address of the laptop that
+# runs the entity, for example host = "192.168.1.20".
+#
+# Port 5000 and 7000 are avoided on purpose: macOS uses them for AirPlay Receiver.
+
+# Certificate Authority: Client 1 and Client 2 connect here.
+[certificate_authority]
+host = "127.0.0.1"
+port = 9400
+
+# Client 2 (Responder B): Client 1 connects here.
+# Client 1 (Initiator A) only opens outgoing connections and needs no entry.
+[client_b]
+host = "127.0.0.1"
+port = 9401

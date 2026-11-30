@@ -1,0 +1,68 @@
+# --- Python ---
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# --- Test, coverage and lint caches ---
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# --- Operating system and editors ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# --- Local configuration and secrets ---
+.env
+.env.*
+!.env.example
+config/settings.toml
+
+# --- Runtime data (generated keys, certificates, logs) ---
+# Everything the applications generate at run time lives under /runtime/.
+# It is ignored as a whole because it will contain private keys and
+# Master/Session Key material.
+/runtime/
+/secrets/
+/keys/
+
+# --- Sensitive file patterns, ignored wherever they appear ---
+# Private keys and key stores.
+*.key
+*private*.pem
+*private*.der
+*.p12
+*.pfx
+*.jks
+id_rsa*
+id_ed25519*
+# Master Key (Km) and Session Key (Ks) records. Source code and documentation
+# with these words in the file name (master_key.py, session_key.md) stay tracked.
+*master_key*
+*session_key*
+!*master_key*.py
+!*session_key*.py
+!*master_key*.md
+!*session_key*.md
+*.secret
+
+# Public certificates and public keys (*.crt, *.cer, *public*.pem) are NOT
+# ignored by extension: they are not secret and a reviewed public file may be
+# committed on purpose (for example a documentation example). Generated ones
+# live in /runtime/, which is ignored.
+
+# --- Logs and temporary output ---
+*.log
+/logs/
+/tmp/
+*.tmp
+/test_output/

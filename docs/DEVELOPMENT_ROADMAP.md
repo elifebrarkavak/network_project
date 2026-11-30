@@ -1,0 +1,340 @@
+# Development Roadmap
+
+The project is built in twelve stages. Work on one stage at a time. A stage is never marked `COMPLETED`
+without the approval of the repository owner.
+
+Status values: `PLANNED`, `IN_PROGRESS`, `READY_FOR_MANUAL_VERIFICATION`, `COMPLETED`, `BLOCKED`.
+
+| Stage | Name | Status |
+|---|---|---|
+| 1 | Project Analysis and Environment Setup | COMPLETED |
+| 2 | Cryptographic Infrastructure | PLANNED |
+| 3 | TCP Networking Infrastructure | PLANNED |
+| 4 | Certificate Authority | PLANNED |
+| 5 | Certificate Exchange and Verification | PLANNED |
+| 6 | Master Key Establishment Protocol | PLANNED |
+| 7 | Session Key Establishment Protocol | PLANNED |
+| 8 | Graphical User Interface | PLANNED |
+| 9 | Encrypted Messaging — Optional Extension | PLANNED |
+| 10 | Security and Negative Testing | PLANNED |
+| 11 | Three-Computer Integration and Live Testing | PLANNED |
+| 12 | Documentation, Presentation and Submission | PLANNED |
+
+The status line of each stage below is the one that counts. Keep this table in sync with it.
+
+## Stage 1: Project Analysis and Environment Setup
+
+**Status:** COMPLETED
+
+**Objective:** Understand the PDF, prepare the repository, the Python environment, the documentation and
+the first tests.
+
+**Scope:**
+- Analysis of the PDF and the documents in `docs/`.
+- Folder structure, virtual environment, pinned dependencies.
+- `scripts/check_environment.py` and the first tests.
+- No cryptography, networking or GUI code.
+
+**Dependencies:** None.
+
+**Expected deliverables:**
+- `docs/PROJECT_REQUIREMENTS.md`, `ARCHITECTURE.md`, `PROTOCOL_SPECIFICATION.md`,
+  `SECURITY_REQUIREMENTS.md`, `OPEN_QUESTIONS.md`, this roadmap, `README.md`.
+- `.gitignore`, `.gitattributes`, `.env.example`, `config/settings.example.toml`, `pyproject.toml`,
+  `requirements.txt`, `requirements-dev.txt`.
+- `docs/stages/STAGE_01_REPORT.md`.
+
+**Acceptance criteria:**
+- The report `STAGE_01_REPORT.md` lists every acceptance criterion with evidence.
+- All automated checks pass.
+- Nothing from a later stage is implemented.
+
+**Automated tests:** Imports of the packages, folder structure, environment script, development
+configuration, documentation consistency, repository hygiene.
+
+**Manual verification:** The owner reads the requirements and the open questions, runs
+`python scripts/check_environment.py` and approves the stage.
+
+**Security considerations:** No key is generated. `.gitignore` protects secrets. A test scans for private
+key material.
+
+## Stage 2: Cryptographic Infrastructure
+
+**Status:** PLANNED
+
+**Objective:** Provide small, tested wrappers around the `cryptography` library for the primitives the
+protocols need.
+
+**Scope:**
+- `core/cryptography`: RSA-2048 key generation and serialization, RSA-OAEP, RSA-PSS, AES-256-GCM,
+  SHA-256, secure random values.
+- No networking and no protocol logic.
+
+**Dependencies:** Stage 1 approved. OQ-02, OQ-12 and OQ-14 decided.
+
+**Expected deliverables:**
+- The modules of `core/cryptography` and their unit tests.
+- A short description of every function in the docstrings or in `docs/`.
+
+**Acceptance criteria:**
+- Encryption and signature round trips work.
+- Tampered data and wrong keys are rejected.
+- No function prints or returns private key material in text form except the explicit serializer.
+
+**Automated tests:** Round trips, tampered ciphertext, tampered tag, wrong key, wrong signature, OAEP size
+limit, uniqueness of random values.
+
+**Manual verification:** The owner reads the API and checks that the parameters match the proposal in
+PROTOCOL_SPECIFICATION.md.
+
+**Security considerations:** SEC-001 to SEC-005, SEC-016, SEC-017, SEC-025, SEC-026, SEC-033, SEC-042,
+SEC-043. No custom cryptography.
+
+## Stage 3: TCP Networking Infrastructure
+
+**Status:** PLANNED
+
+**Objective:** Send and receive framed JSON messages over TCP between processes.
+
+**Scope:**
+- `core/networking`: server, client, length-prefixed framing, JSON message codec, limits, timeouts.
+- The loader for `config/settings.toml`.
+- No cryptography and no protocol logic.
+
+**Dependencies:** Stage 1 approved.
+
+**Expected deliverables:** The networking modules, the settings loader, and loopback tests.
+
+**Acceptance criteria:**
+- Messages of different sizes arrive intact, also when TCP splits them.
+- Oversized, truncated and malformed messages are rejected without a crash.
+- Addresses and ports come from the settings.
+
+**Automated tests:** Loopback integration tests, framing unit tests, timeout test, oversized length test,
+malformed JSON test.
+
+**Manual verification:** Run an echo server and client on two terminals, then on two computers.
+
+**Security considerations:** SEC-032, SEC-034, SEC-035 to SEC-039.
+
+## Stage 4: Certificate Authority
+
+**Status:** PLANNED
+
+**Objective:** Build the CA: its key pair, the certificate format and the certificate service.
+
+**Scope:**
+- `core/certificates`: certificate model, canonical serialization, signing.
+- `apps/certificate_authority`: a service that receives a public key and returns a signed certificate.
+- No GUI yet.
+
+**Dependencies:** Stages 2 and 3. OQ-04, OQ-05, OQ-06, OQ-09 and OQ-15 decided.
+
+**Expected deliverables:** The certificate module, the CA service and their tests.
+
+**Acceptance criteria:**
+- The CA issues a certificate with all fields of REQ-010.
+- The signature verifies with the CA public key.
+- Serial numbers are unique.
+
+**Automated tests:** Certificate round trip, signature verification, tampered certificate, duplicate
+serial numbers, request handling over loopback.
+
+**Manual verification:** Request a certificate from a client script and inspect it.
+
+**Security considerations:** SEC-002, SEC-007, SEC-011, SEC-012, SEC-014, SEC-015.
+
+## Stage 5: Certificate Exchange and Verification
+
+**Status:** PLANNED
+
+**Objective:** Complete Protocol 1: clients obtain certificates and exchange and verify them.
+
+**Scope:**
+- `core/protocols`: Protocol 1 for the initiator and the responder.
+- `apps/client_a` and `apps/client_b`: entry points.
+
+**Dependencies:** Stage 4.
+
+**Expected deliverables:** The Protocol 1 state machines, the client entry points and the tests.
+
+**Acceptance criteria:**
+- Both clients hold a verified certificate of the peer.
+- Wrong CA, expired certificate, wrong subject and tampered certificate are rejected.
+
+**Automated tests:** Full exchange on loopback, plus the negative cases above.
+
+**Manual verification:** Run the CA and two clients in three terminals.
+
+**Security considerations:** SEC-006 to SEC-010, SEC-013.
+
+## Stage 6: Master Key Establishment Protocol
+
+**Status:** PLANNED
+
+**Objective:** Implement Protocol 2 and obtain Km.
+
+**Scope:**
+- Protocol 2 for the initiator and the responder, using the verified certificates of Stage 5.
+
+**Dependencies:** Stage 5. OQ-01, OQ-02, OQ-03 and OQ-08 decided.
+
+**Expected deliverables:** The Protocol 2 state machines and tests.
+
+**Acceptance criteria:**
+- Both clients hold the same Km.
+- The messages and the checks match PROTOCOL_SPECIFICATION.md as approved.
+
+**Automated tests:** Full run, wrong nonce, replayed message 4, wrong order, wrong key, tampered message.
+
+**Manual verification:** Compare the Km fingerprints on both clients.
+
+**Security considerations:** SEC-018 to SEC-024, SEC-029 to SEC-031.
+
+## Stage 7: Session Key Establishment Protocol
+
+**Status:** PLANNED
+
+**Objective:** Implement Protocol 3 and obtain Ks.
+
+**Scope:**
+- Protocol 3 for the initiator and the responder, using Km.
+
+**Dependencies:** Stage 6. OQ-07 decided.
+
+**Expected deliverables:** The Protocol 3 state machines and tests.
+
+**Acceptance criteria:**
+- Both clients hold the same Ks.
+- A wrong f(N<sub>1</sub>), a wrong f(N<sub>2</sub>) or a wrong identity stops the run.
+
+**Automated tests:** Full run, wrong Km, wrong nonce response, wrong identities, replay of message 2.
+
+**Manual verification:** Compare the Ks fingerprints on both clients.
+
+**Security considerations:** SEC-024, SEC-027, SEC-028.
+
+## Stage 8: Graphical User Interface
+
+**Status:** PLANNED
+
+**Objective:** Meet REQ-001 with PySide6 windows for the CA and the clients.
+
+**Scope:**
+- `ui/common`, `ui/certificate_authority`, `ui/client`.
+- The windows start the existing `core` code and show its state. They contain no cryptography.
+
+**Dependencies:** Stages 5 to 7.
+
+**Expected deliverables:** The windows, the final entry points and GUI smoke tests.
+
+**Acceptance criteria:**
+- A user can run all three protocols from the windows.
+- Certificate fields, verification results, the message flow and key fingerprints are visible.
+- No secret key is displayed.
+- The GUI works on macOS and Windows.
+
+**Automated tests:** Headless smoke tests that create the windows and check the displayed text.
+
+**Manual verification:** Click through the whole flow on both operating systems.
+
+**Security considerations:** SEC-040, SEC-041.
+
+## Stage 9: Encrypted Messaging — Optional Extension
+
+**Status:** PLANNED
+
+**Objective:** Let the clients exchange messages encrypted with Ks. This is not in the PDF (DEC-015).
+
+**Scope:**
+- Message exchange with AES-256-GCM and a message counter.
+- Starts only after Stage 7 works. It can be dropped without affecting the required work.
+
+**Dependencies:** Stages 7 and 8.
+
+**Expected deliverables:** The messaging code, the window part and tests.
+
+**Acceptance criteria:**
+- Messages are readable only by the two clients.
+- A replayed, reordered or altered message is rejected.
+
+**Automated tests:** Round trip, replay, reorder, tamper, wrong key.
+
+**Manual verification:** Send messages between two computers and capture the traffic to see that it is
+unreadable.
+
+**Security considerations:** SEC-025 to SEC-028, SEC-040.
+
+## Stage 10: Security and Negative Testing
+
+**Status:** PLANNED
+
+**Objective:** Attack the finished system on purpose and fix what is found.
+
+**Scope:**
+- Replay, tampering, wrong keys, expired and foreign certificates, oversized and malformed input,
+  slow peers.
+- A review of logs and GUI for secrets. Ruff security rules and a secret scan.
+
+**Dependencies:** Stages 5 to 8.
+
+**Expected deliverables:** A set of negative tests and a short security test report in `docs/`.
+
+**Acceptance criteria:**
+- Every attack in the list is rejected and the program keeps running.
+- No secret appears in any log.
+
+**Automated tests:** The negative test suite.
+
+**Manual verification:** The owner reviews the report and tries two attacks by hand.
+
+**Security considerations:** All SEC items are checked against their stage.
+
+## Stage 11: Three-Computer Integration and Live Testing
+
+**Status:** PLANNED
+
+**Objective:** Run the system on three laptops.
+
+**Scope:**
+- LAN settings, firewall, start order and a run book.
+- A rehearsal of the presentation.
+
+**Dependencies:** Stages 8 and 10.
+
+**Expected deliverables:** A run book with the exact steps, and a list of problems found and fixed.
+
+**Acceptance criteria:**
+- The three protocols work across three physical computers.
+- A backup plan on one computer exists.
+
+**Automated tests:** `check_environment.py` passes on each laptop. The automated suite passes on each.
+
+**Manual verification:** At least two full rehearsals.
+
+**Security considerations:** SEC-011, SEC-012. The firewall opens only the needed ports.
+
+## Stage 12: Documentation, Presentation and Submission
+
+**Status:** PLANNED
+
+**Objective:** Prepare the presentation and the submission.
+
+**Scope:**
+- Final documentation, slides, a demonstration script, a walkthrough of the code.
+- Upload to LMS (OYS).
+
+**Dependencies:** Stage 11. OQ-13 answered.
+
+**Expected deliverables:** Slides, the final repository state, the uploaded package.
+
+**Acceptance criteria:**
+- Every `REQ` is traced to the code and to a test or a demonstration.
+- Every group member can explain every part of the code (REQ-023).
+- The same code is uploaded by every member (REQ-022).
+
+**Automated tests:** The complete suite.
+
+**Manual verification:** A full dry run of the presentation.
+
+**Security considerations:** The repository contains no key. History and the package are checked.
