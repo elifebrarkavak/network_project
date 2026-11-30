@@ -102,7 +102,11 @@ figure and must be approved.
 
 ### OQ-04: Is the "simplified X.509" a real X.509 certificate?
 
-**Status:** OPEN
+**Status:** DECIDED
+
+**Decision (owner, Stage 4):** Real X.509 certificates and PKCS #10 requests from `cryptography.x509`,
+with a minimal field set, RSA-PSS and SHA-256. Client certificates carry Basic Constraints (not a CA)
+and Key Usage (digital signature, key encipherment).
 
 **Source:** p.2 heading and text.
 
@@ -121,7 +125,11 @@ ID, Issuer name). The Signature Algorithm ID is useful for the verifier.
 
 ### OQ-05: How the clients get the CA public key
 
-**Status:** OPEN
+**Status:** PROPOSED
+
+**Direction (owner, Stage 4):** The CA certificate or its fingerprint is given to the clients beforehand
+over a trusted channel. A CA certificate received from the network is never trusted automatically. The CA
+exports its certificate (`--export-ca-certificate`) and prints the fingerprint. The client side is Stage 5.
 
 **Source:** p.2 (the verification step uses "CA's public key"); F-08.
 
@@ -142,7 +150,11 @@ that key arrives over an unprotected connection, an attacker can replace it.
 
 ### OQ-06: How the CA checks who requests a certificate
 
-**Status:** OPEN
+**Status:** DECIDED
+
+**Decision (owner, Stage 4):** A signed PKCS #10 request proves possession of the key. The operator checks
+each client's key fingerprint over a trusted channel and lists it per client ID in `[enrolled_clients]`.
+Other keys and IDs are refused (fail closed).
 
 **Source:** p.2 figure (A sends PU<sub>a</sub> to the CA); F-08.
 
@@ -202,7 +214,10 @@ the instructor if both parties must contribute.
 
 ### OQ-09: Timestamp T or validity period in the certificate
 
-**Status:** OPEN
+**Status:** DECIDED
+
+**Decision (Stage 4):** Validity period (not before = issue time minus 5 minutes, not after = issue time
+plus 30 days by default) and a random serial number. No separate timestamp.
 
 **Source:** p.2 formula and text; F-06.
 
@@ -313,7 +328,10 @@ storage is not decided.
 
 ### OQ-15: Format and length of identities
 
-**Status:** OPEN
+**Status:** PROPOSED
+
+**Implemented in Stage 4:** 1 to 32 ASCII characters: letters, digits, `_` and `-`, starting with a letter
+or digit (for example `client-a`).
 
 **Source:** ID<sub>A</sub>, ID<sub>B</sub> and the Subject ID in the PDF.
 

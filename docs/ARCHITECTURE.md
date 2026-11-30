@@ -66,7 +66,7 @@ Rules for the dependencies:
 - `core` never imports PySide6. Protocol logic must run and be tested without a GUI.
 - `ui` shows state and forwards user actions. It contains no cryptography.
 - `apps` only selects the role, reads the configuration and starts the window.
-- Only `core/crypto` imports the `cryptography` library.
+- Only `core/crypto` and `core/certificates` import the `cryptography` library.
 
 ## 4. Module responsibilities
 
@@ -91,6 +91,17 @@ Every message is one frame: a 4-byte big-endian payload length (1 byte to 1 MiB)
 connection is closed after any framing, timeout or message error. `core/networking` knows nothing about
 cryptography or protocols. A TCP connection is neither encrypted nor authenticated by itself.
 
+CA messages: `CERTIFICATE_REQUEST {"csr": Base64 DER}`, `CERTIFICATE_RESPONSE {"certificate": Base64 DER}`,
+`ERROR {"code": "INVALID_REQUEST" | "REFUSED"}`. One request is served per connection.
+
+### CA trust model
+
+The CA creates a new key pair and a self-signed certificate at every start; the private key stays in
+memory. A client must trust the CA certificate (or its fingerprint) before it is used, received over a
+trusted channel, never from the network. The CA certifies only enrolled clients: the operator checks
+each client's public key fingerprint over a trusted channel and writes it into `[enrolled_clients]`.
+The request signature proves possession of the key. The fingerprint check ties the key to the client ID.
+
 ### Client 1 and Client 2 share their code
 
 Client 1 and Client 2 differ only in their role (initiator or responder) and in their default settings.
@@ -110,7 +121,7 @@ python -m apps.client_b
 - `config/settings.example.toml` is committed. It lists the address and port of the CA and of Client 2.
 - Each computer copies it to `config/settings.toml`, which is ignored by Git, and edits the addresses.
 - `.env.example` lists optional environment variables for the same purpose.
-- Nothing reads these files yet. The loader is planned for Stage 4.
+- The CA reads `config/settings.toml` (`apps/certificate_authority/settings.py`). Nothing reads the `.env` variables yet.
 - No address, port or path is written in the code. Paths are built with `pathlib` from the project root.
 
 Ports 5000 and 7000 are not used because macOS uses them for AirPlay Receiver.

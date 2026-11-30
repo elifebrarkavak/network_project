@@ -10,7 +10,7 @@ Status values: `PLANNED`, `IN_PROGRESS`, `READY_FOR_MANUAL_VERIFICATION`, `COMPL
 | 1 | Project Analysis and Environment Setup | COMPLETED |
 | 2 | Cryptographic Infrastructure | COMPLETED |
 | 3 | TCP Networking Infrastructure | COMPLETED |
-| 4 | Certificate Authority | PLANNED |
+| 4 | Certificate Authority | COMPLETED |
 | 5 | Certificate Exchange and Verification | PLANNED |
 | 6 | Master Key Establishment Protocol | PLANNED |
 | 7 | Session Key Establishment Protocol | PLANNED |
@@ -118,29 +118,31 @@ malformed JSON test.
 
 ## Stage 4: Certificate Authority
 
-**Status:** PLANNED
+**Status:** COMPLETED
 
 **Objective:** Build the CA: its key pair, the certificate format and the certificate service.
 
 **Scope:**
-- `core/certificates`: certificate model, canonical serialization, signing.
-- `apps/certificate_authority`: a service that receives a public key and returns a signed certificate.
-- The loader for `config/settings.toml`.
-- No GUI yet.
+- `core/certificates`: real X.509 certificates and PKCS #10 requests (`cryptography.x509`, RSA-PSS with
+  SHA-256), the CA, enrollment check, PEM/DER.
+- `core/protocols/certificate_request.py`: CERTIFICATE_REQUEST, CERTIFICATE_RESPONSE and ERROR messages.
+- `apps/certificate_authority`: settings loader (`config/settings.toml`), server and
+  `python -m apps.certificate_authority`.
+- No GUI, no client application, no persistent keys.
 
-**Dependencies:** Stages 2 and 3. OQ-04, OQ-05, OQ-06, OQ-09 and OQ-15 decided.
+**Dependencies:** Stages 2 and 3. OQ-04, OQ-05, OQ-06, OQ-09 and OQ-15 have a decision (see OPEN_QUESTIONS.md).
 
-**Expected deliverables:** The certificate module, the CA service and their tests.
+**Expected deliverables:** The certificate modules, the CA application and their tests.
 
 **Acceptance criteria:**
-- The CA issues a certificate with all fields of REQ-010.
+- The CA issues a certificate with all fields of REQ-010 and only to enrolled clients.
 - The signature verifies with the CA public key.
-- Serial numbers are unique.
+- Serial numbers are positive and unique.
 
-**Automated tests:** Certificate round trip, signature verification, tampered certificate, duplicate
-serial numbers, request handling over loopback.
+**Automated tests:** Unit tests of requests, certificates, enrollment, settings and the command line;
+loopback tests of the CA server and of the real CA process.
 
-**Manual verification:** Request a certificate from a client script and inspect it.
+**Manual verification:** Run the CA, fill in the enrolled fingerprints and request a certificate with a test client.
 
 **Security considerations:** SEC-002, SEC-007, SEC-011, SEC-012, SEC-014, SEC-015.
 

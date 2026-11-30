@@ -3,11 +3,10 @@
 A Python application that lets two clients obtain certificates from a Certificate Authority and then
 establish a master key and a session key, following the three protocols given by the instructor.
 
-> **Status: Stage 3 of 12.** The repository contains the documentation, the development environment,
-> the tests, the cryptographic primitives in `core/crypto` (RSA-OAEP, RSA-PSS, AES-256-GCM, SHA-256,
-> secure random values) and the TCP infrastructure in `core/networking` (framing, JSON messages,
-> connection, server). **No protocol, certificate or GUI code exists yet, and nothing can be run except
-> the environment check and the tests.**
+> **Status: Stage 4 of 12.** The repository contains the documentation, the development environment,
+> the tests, the cryptographic primitives (`core/crypto`), the TCP infrastructure (`core/networking`),
+> X.509 certificates and the Certificate Authority (`core/certificates`, `apps/certificate_authority`).
+> **The clients, the key exchange protocols and the GUI do not exist yet.**
 
 ## Purpose
 
@@ -109,18 +108,21 @@ installs nothing and connects to no external server.
 The status of every stage is in [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md). The Stage 1
 report is in [docs/stages/STAGE_01_REPORT.md](docs/stages/STAGE_01_REPORT.md).
 
-## Planned way to run (not implemented yet)
+## Running
 
-When the stages are finished, each laptop will run one entity:
+The Certificate Authority runs from the terminal (stop it with Ctrl+C):
 
-```text
-python -m apps.certificate_authority
-python -m apps.client_a
-python -m apps.client_b
+```bash
+cp config/settings.example.toml config/settings.toml   # then edit host, port and [enrolled_clients]
+python -m apps.certificate_authority --export-ca-certificate runtime/ca.pem
 ```
 
-The addresses and ports will come from `config/settings.toml`, a copy of
-`config/settings.example.toml`. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+It prints its address and the fingerprint of its certificate. The CA key and certificate are new at
+every start. A client is certified only when its public key fingerprint is listed in
+`[enrolled_clients]`; the all-zero example values match no key. Options: `--config`, `--host`, `--port`.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+Client 1 and Client 2 are not implemented yet (planned: `python -m apps.client_a`, `python -m apps.client_b`).
 
 ## Documentation
 

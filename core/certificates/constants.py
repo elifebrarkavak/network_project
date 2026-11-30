@@ -1,0 +1,18 @@
+import re
+from datetime import timedelta
+
+from core.crypto.constants import SHA256_DIGEST_SIZE_BYTES
+
+ISSUER_COMMON_NAME = "Network Project CA"
+
+DEFAULT_CLIENT_VALIDITY_DAYS = 30
+MAX_CLIENT_VALIDITY_DAYS = 365
+CA_VALIDITY_DAYS = 730
+CLOCK_SKEW_TOLERANCE = timedelta(minutes=5)
+
+MAX_SUBJECT_ID_LENGTH = 32
+SUBJECT_ID_PATTERN = re.compile(rf"[A-Za-z0-9][A-Za-z0-9_-]{{0,{MAX_SUBJECT_ID_LENGTH - 1}}}")
+FINGERPRINT_PATTERN = re.compile(rf"[0-9a-f]{{{SHA256_DIGEST_SIZE_BYTES * 2}}}")
+
+MAX_CSR_SIZE_BYTES = 4096
+MAX_CERTIFICATE_SIZE_BYTES = 8192

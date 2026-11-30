@@ -193,7 +193,7 @@ These items must not be treated as mandatory. They are decisions or questions.
 | DEC-007 | JSON messages | The PDF names no format. | Compatible |
 | DEC-008 | AES-256-GCM | The PDF writes E(Km, ...) and E(Ks, ...) without naming a cipher. | Compatible |
 | DEC-009 | SHA-256 | The figure needs a hash function H and names none. | Compatible |
-| DEC-010 | Simplified X.509 | REQ-009 and REQ-010. | Compatible. Real or custom structure is open (OQ-04). |
+| DEC-010 | Simplified X.509 | REQ-009 and REQ-010. | Compatible. Implemented as real X.509 with a minimal set of fields (OQ-04). |
 | DEC-011 | `secrets` and system randomness | Nonces and keys need unpredictable values. | Compatible |
 | DEC-012 | pytest | Not addressed. | Compatible |
 | DEC-013 | Ruff | Not addressed. | Compatible |

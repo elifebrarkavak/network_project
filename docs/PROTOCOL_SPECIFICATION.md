@@ -99,8 +99,9 @@ A holds C<sub>B</sub> and trusts PU<sub>b</sub>. B holds C<sub>A</sub> and trust
 | Original element | Proposed |
 |---|---|
 | Hash H | SHA-256 |
-| Encrypt the hash with PR<sub>auth</sub> | RSA-PSS signature (SHA-256) over the canonical bytes of the unsigned certificate. The receiver verifies it. It does not "decrypt to recover the hash" (OQ-02). |
-| Unsigned certificate | A JSON structure with the required fields (Subject ID, algorithm ID, public key, validity period, serial number) and, optionally, others (OQ-04) |
+| Encrypt the hash with PR<sub>auth</sub> | RSA-PSS signature (SHA-256), made by the X.509 signing API of the `cryptography` library (implemented in Stage 4). The receiver verifies it. It does not "decrypt to recover the hash" (OQ-02). |
+| Unsigned certificate | A real X.509 certificate with Subject ID (common name), public key, validity period, serial number and issuer (implemented in Stage 4, OQ-04) |
+| Request to the CA (R1, R3) | A PKCS #10 request that carries PU and a signature made with PR, so the CA knows that the sender owns the key (OQ-06) |
 | T<sub>1</sub>, T<sub>2</sub> | Mapped to the start of the validity period (OQ-09) |
 | Verification | Signature check, then the checks listed in 2.1 |
 

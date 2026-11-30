@@ -10,6 +10,17 @@
 [certificate_authority]
 host = "127.0.0.1"
 port = 9400
+timeout_seconds = 10
+max_connections = 8
+client_validity_days = 30
+
+# Clients the CA may certify: client ID = SHA-256 fingerprint of the client's public key
+# (DER SubjectPublicKeyInfo, lowercase hexadecimal). The CA operator must check each fingerprint
+# with the owner of the client over a trusted channel before writing it here.
+# The all-zero values below match no key, so by default the CA certifies nobody.
+[enrolled_clients]
+client-a = "0000000000000000000000000000000000000000000000000000000000000000"
+client-b = "0000000000000000000000000000000000000000000000000000000000000000"
 
 # Client 2 (Responder B): Client 1 connects here.
 # Client 1 (Initiator A) only opens outgoing connections and needs no entry.
