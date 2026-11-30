@@ -40,7 +40,7 @@ REQUIRED_DIRECTORIES = (
     "apps/client_a",
     "apps/client_b",
     "core",
-    "core/cryptography",
+    "core/crypto",
     "core/certificates",
     "core/networking",
     "core/protocols",

@@ -31,7 +31,10 @@ who decided and when.
 
 ### OQ-01: Km or Ks in message 4 of Protocol 2
 
-**Status:** OPEN
+**Status:** PROPOSED
+
+**Working assumption (owner, Stage 2):** Km for the master key, Ks for the session key. Confirmation by
+the instructor is still open.
 
 **Source:** p.3, Protocol 2 figure and title; F-03.
 
@@ -50,7 +53,10 @@ If the code followed the figure, one name would mean two keys.
 
 ### OQ-02: "Encrypt with a private key" and modern RSA signatures
 
-**Status:** OPEN
+**Status:** PROPOSED
+
+**Working assumption (owner, Stage 2):** The notation is evaluated as modern RSA signing. Stage 2
+implements RSA-PSS only. The final approval is still open.
 
 **Source:** p.2 (certificate signature) and p.3 (message 4); F-04, F-05.
 
@@ -75,6 +81,9 @@ followed literally.
 ### OQ-03: RSA size limits in Protocol 2
 
 **Status:** OPEN
+
+**Deferred to Stage 6 (owner).** Stage 2 only enforces the 190-byte OAEP limit. Data is never split into
+blocks.
 
 **Source:** p.3; F-07; sizes in PROTOCOL_SPECIFICATION.md section 5.
 
@@ -227,7 +236,10 @@ option 2 stays possible.
 
 ### OQ-11: Python 3.11 or 3.12
 
-**Status:** OPEN
+**Status:** DECIDED
+
+**Decision (owner, Stage 2):** Stay on Python 3.11.17 with the existing `.venv`. Python 3.12 is not
+installed.
 
 **Source:** The task description prefers Python 3.12.
 
@@ -248,7 +260,9 @@ and the system Python 3.9.6. All dependencies work with 3.11, so the virtual env
 
 ### OQ-12: Name of the package `core/cryptography`
 
-**Status:** OPEN
+**Status:** DECIDED
+
+**Decision (owner, Stage 2):** Renamed to `core/crypto`.
 
 **Source:** The proposed folder structure.
 
@@ -279,7 +293,10 @@ the GUI or demonstration script.
 
 ### OQ-14: Storage of keys between runs
 
-**Status:** OPEN
+**Status:** PROPOSED
+
+**For now (owner, Stage 2):** All secret keys stay in memory. Nothing is written to disk. Persistent
+storage is not decided.
 
 **Source:** Not covered by the PDF. SEC-004.
 

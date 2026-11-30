@@ -157,7 +157,7 @@ A and B share Km. Nobody else can read it. B has evidence that A produced it.
 | Original element | Proposed |
 |---|---|
 | E(PU, M) | RSA-OAEP with SHA-256 and MGF1(SHA-256), empty label (DEC-005) |
-| N<sub>1</sub>, N<sub>2</sub> | 128 random bits from the `secrets` module |
+| N<sub>1</sub>, N<sub>2</sub> | 32 random bytes from the `secrets` module |
 | Km | 256 random bits from the `secrets` module, used as an AES-256 key |
 | E(PR<sub>a</sub>, Km) | An RSA-PSS signature. OAEP cannot encrypt with a private key (OQ-02). |
 | Message 4 | Cannot be built literally. See the size analysis in section 5 and the options in OQ-03. |
@@ -219,9 +219,9 @@ checked on the final encoded payload.
 
 | Message | Payload | Raw size | Fits in 190 bytes? |
 |---|---|---|---|
-| Protocol 2 (1) | N<sub>1</sub> ‖ ID<sub>A</sub> | 16 + length of ID<sub>A</sub> | Yes, if ID<sub>A</sub> is short. The identity length needs a limit (OQ-15). |
-| Protocol 2 (2) | N<sub>1</sub> ‖ N<sub>2</sub> | 32 | Yes |
-| Protocol 2 (3) | N<sub>2</sub> | 16 | Yes |
+| Protocol 2 (1) | N<sub>1</sub> ‖ ID<sub>A</sub> | 32 + length of ID<sub>A</sub> | Yes, if ID<sub>A</sub> is short. The identity length needs a limit (OQ-15). |
+| Protocol 2 (2) | N<sub>1</sub> ‖ N<sub>2</sub> | 64 | Yes |
+| Protocol 2 (3) | N<sub>2</sub> | 32 | Yes |
 | Protocol 2 (4), literal | E(PR<sub>a</sub>, Km): one RSA block | 256 | **No** |
 | Protocol 2 (4), Km with a PSS signature | Km ‖ signature = 32 + 256 | 288 | **No** |
 | Certificate signature | Hash only | 32 | Not applicable: only the hash is signed |

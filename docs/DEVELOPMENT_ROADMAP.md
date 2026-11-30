@@ -8,7 +8,7 @@ Status values: `PLANNED`, `IN_PROGRESS`, `READY_FOR_MANUAL_VERIFICATION`, `COMPL
 | Stage | Name | Status |
 |---|---|---|
 | 1 | Project Analysis and Environment Setup | COMPLETED |
-| 2 | Cryptographic Infrastructure | PLANNED |
+| 2 | Cryptographic Infrastructure | COMPLETED |
 | 3 | TCP Networking Infrastructure | PLANNED |
 | 4 | Certificate Authority | PLANNED |
 | 5 | Certificate Exchange and Verification | PLANNED |
@@ -60,26 +60,26 @@ key material.
 
 ## Stage 2: Cryptographic Infrastructure
 
-**Status:** PLANNED
+**Status:** COMPLETED
 
 **Objective:** Provide small, tested wrappers around the `cryptography` library for the primitives the
 protocols need.
 
 **Scope:**
-- `core/cryptography`: RSA-2048 key generation and serialization, RSA-OAEP, RSA-PSS, AES-256-GCM,
+- `core/crypto`: RSA-2048 key generation, public key PEM, RSA-OAEP, RSA-PSS, AES-256-GCM,
   SHA-256, secure random values.
 - No networking and no protocol logic.
 
-**Dependencies:** Stage 1 approved. OQ-02, OQ-12 and OQ-14 decided.
+**Dependencies:** Stage 1 completed. OQ-11 and OQ-12 decided; OQ-02 and OQ-14 have working assumptions.
 
 **Expected deliverables:**
-- The modules of `core/cryptography` and their unit tests.
+- The modules of `core/crypto` and their unit tests in `tests/unit/crypto/`.
 - A short description of every function in the docstrings or in `docs/`.
 
 **Acceptance criteria:**
 - Encryption and signature round trips work.
 - Tampered data and wrong keys are rejected.
-- No function prints or returns private key material in text form except the explicit serializer.
+- Private keys exist only in memory: there is no private key serialization and nothing is written to disk.
 
 **Automated tests:** Round trips, tampered ciphertext, tampered tag, wrong key, wrong signature, OAEP size
 limit, uniqueness of random values.

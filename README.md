@@ -3,9 +3,10 @@
 A Python application that lets two clients obtain certificates from a Certificate Authority and then
 establish a master key and a session key, following the three protocols given by the instructor.
 
-> **Status: Stage 1 of 12.** The repository contains the analysis, the documentation, the project
-> structure, the development environment and the first tests. **No protocol, networking, cryptography or
-> GUI code exists yet, and nothing can be run except the environment check and the tests.**
+> **Status: Stage 2 of 12.** The repository contains the documentation, the development environment,
+> the tests and the cryptographic primitives in `core/crypto` (RSA-OAEP, RSA-PSS, AES-256-GCM, SHA-256,
+> secure random values). **No protocol, networking, certificate or GUI code exists yet, and nothing can
+> be run except the environment check and the tests.**
 
 ## Purpose
 
@@ -43,7 +44,7 @@ These are the team's choices. How they compare with the PDF is in
 ```text
 apps/                 Entry points: certificate_authority, client_a, client_b
 core/                 Logic without GUI
-  cryptography/         RSA, AES-GCM, SHA-256, random values
+  crypto/               RSA, AES-GCM, SHA-256, random values
   certificates/         Simplified X.509 certificates
   networking/           TCP, framing, JSON messages
   protocols/            Protocols 1, 2 and 3
@@ -104,8 +105,8 @@ installs nothing and connects to no external server.
 
 ## Current development status
 
-The roadmap is in [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md). The report of the current
-stage is in [docs/stages/STAGE_01_REPORT.md](docs/stages/STAGE_01_REPORT.md).
+The status of every stage is in [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md). The Stage 1
+report is in [docs/stages/STAGE_01_REPORT.md](docs/stages/STAGE_01_REPORT.md).
 
 ## Planned way to run (not implemented yet)
 
@@ -148,3 +149,5 @@ These rules are for team members and for AI coding assistants.
 7. Write code in English, with type hints, without magic numbers and without placeholder
    implementations. Write only what a student can explain in the presentation.
 8. Run the five checks above before reporting that a stage is ready.
+9. Keep the documentation short. Update the existing documents instead of repeating information, and do
+   not create new stage report files.

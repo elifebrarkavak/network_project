@@ -64,7 +64,7 @@ send it on first contact and confirm the displayed fingerprint on both screens.
 
 | ID | Requirement | Stage |
 |---|---|---|
-| SEC-018 | N<sub>1</sub> and N<sub>2</sub> are random, at least 128 bits, and new for every protocol run. | 6 |
+| SEC-018 | N<sub>1</sub> and N<sub>2</sub> are random 32-byte values, new for every protocol run. | 6 |
 | SEC-019 | A nonce is used once. A reply must contain the exact nonce that was sent, compared in constant time. | 6 |
 | SEC-020 | A protocol step has a time limit. A late reply is rejected. | 6 |
 

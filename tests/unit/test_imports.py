@@ -9,7 +9,7 @@ PROJECT_PACKAGES = [
     "apps.client_a",
     "apps.client_b",
     "core",
-    "core.cryptography",
+    "core.crypto",
     "core.certificates",
     "core.networking",
     "core.protocols",
@@ -27,7 +27,7 @@ def test_project_package_is_a_regular_importable_package(package_name):
     assert package.__file__ is not None, f"{package_name} has no __init__.py"
 
 
-def test_core_cryptography_package_does_not_shadow_the_cryptography_library(project_root):
+def test_cryptography_library_is_not_shadowed_by_a_project_package(project_root):
     library = importlib.import_module("cryptography")
     library_path = Path(library.__file__).resolve()
 

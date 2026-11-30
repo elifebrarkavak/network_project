@@ -4,7 +4,7 @@ EXPECTED_DIRECTORIES = [
     "apps/certificate_authority",
     "apps/client_a",
     "apps/client_b",
-    "core/cryptography",
+    "core/crypto",
     "core/certificates",
     "core/networking",
     "core/protocols",

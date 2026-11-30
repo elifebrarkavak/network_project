@@ -50,7 +50,7 @@ flowchart TB
     protocols["core/protocols: Protocols 1, 2 and 3"]
     certificates["core/certificates: certificate model, signing, verification"]
     networking["core/networking: TCP, framing, JSON messages"]
-    crypto["core/cryptography: RSA, AES-GCM, SHA-256, random"]
+    crypto["core/crypto: RSA, AES-GCM, SHA-256, random"]
     apps --> ui
     apps --> protocols
     ui --> protocols
@@ -66,13 +66,13 @@ Rules for the dependencies:
 - `core` never imports PySide6. Protocol logic must run and be tested without a GUI.
 - `ui` shows state and forwards user actions. It contains no cryptography.
 - `apps` only selects the role, reads the configuration and starts the window.
-- Only `core/cryptography` imports the `cryptography` library.
+- Only `core/crypto` imports the `cryptography` library.
 
 ## 4. Module responsibilities
 
 | Package | Responsibility | Planned stage |
 |---|---|---|
-| `core/cryptography` | RSA key generation and serialization, RSA-OAEP, RSA-PSS, AES-256-GCM, SHA-256, secure random values | 2 |
+| `core/crypto` | RSA key generation, public key PEM, RSA-OAEP, RSA-PSS, AES-256-GCM, SHA-256, secure random values | 2 |
 | `core/networking` | TCP server and client, length-prefixed framing, JSON message codec, size limits and timeouts | 3 |
 | `core/certificates` | Simplified X.509 certificate model, canonical serialization, CA signing, certificate verification | 4, 5 |
 | `core/protocols` | State machines of Protocol 1, 2 and 3 for the initiator and the responder | 5, 6, 7 |
@@ -97,13 +97,6 @@ python -m apps.certificate_authority
 python -m apps.client_a
 python -m apps.client_b
 ```
-
-### Package name `core/cryptography`
-
-The folder name is the same as the third-party library. This works because all imports are absolute
-(`core.cryptography` against `cryptography`). It breaks if the folder `core/` is ever put on `sys.path`,
-for example by running `python core/something.py`. A test checks that the library is not shadowed.
-Renaming the package to `core/crypto` would remove the risk (OQ-12).
 
 ## 5. Configuration
 
