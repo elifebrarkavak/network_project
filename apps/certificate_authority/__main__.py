@@ -35,6 +35,7 @@ def _parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--export-ca-certificate", type=Path, metavar="PATH", help="write the public CA certificate"
     )
+    parser.add_argument("--gui", action="store_true", help="open the graphical window instead")
     return parser.parse_args(argv)
 
 
@@ -45,6 +46,10 @@ def _say(text: str, *, error: bool = False) -> None:
 def main(argv: list[str] | None = None, stop_event: threading.Event | None = None) -> int:
     """Start the CA and serve until `stop_event` is set or Ctrl+C is pressed."""
     arguments = _parse_arguments(argv)
+    if arguments.gui:
+        from ui.certificate_authority.main_window import run_gui  # Qt is loaded only for --gui
+
+        return run_gui(arguments.config)
     try:
         settings = load_settings(arguments.config)
     except SettingsError as error:

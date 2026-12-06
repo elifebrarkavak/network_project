@@ -7,7 +7,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 from cryptography.x509.oid import NameOID, SignatureAlgorithmOID
 
-from core.certificates.constants import MAX_CSR_SIZE_BYTES, SUBJECT_ID_PATTERN
+from core.certificates.constants import FINGERPRINT_PATTERN, MAX_CSR_SIZE_BYTES, SUBJECT_ID_PATTERN
 from core.certificates.exceptions import CertificateRequestError, EnrollmentError
 from core.crypto.exceptions import InvalidKeyError
 from core.crypto.hashing import constant_time_equal, public_key_fingerprint
@@ -24,6 +24,15 @@ class CertificateRequest:
 
 def is_valid_subject_id(value: object) -> bool:
     return isinstance(value, str) and SUBJECT_ID_PATTERN.fullmatch(value) is not None
+
+
+def normalize_fingerprint(text: str) -> str | None:
+    """Return a typed or pasted fingerprint as 64 lowercase hex digits, or None if it is not one.
+
+    Spaces and colons are ignored, so a fingerprint copied from another tool is accepted.
+    """
+    cleaned = "".join(ch for ch in text.lower() if ch not in " :\t\r\n")
+    return cleaned if FINGERPRINT_PATTERN.fullmatch(cleaned) else None
 
 
 def _subject_id(subject: x509.Name) -> str:

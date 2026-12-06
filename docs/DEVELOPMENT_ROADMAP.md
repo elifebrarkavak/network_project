@@ -14,7 +14,7 @@ Status values: `PLANNED`, `IN_PROGRESS`, `READY_FOR_MANUAL_VERIFICATION`, `COMPL
 | 5 | Certificate Exchange and Verification | COMPLETED |
 | 6 | Master Key Establishment Protocol | COMPLETED |
 | 7 | Session Key Establishment Protocol | COMPLETED |
-| 8 | Graphical User Interface | PLANNED |
+| 8 | Graphical User Interface | COMPLETED |
 | 9 | Encrypted Messaging — Optional Extension | PLANNED |
 | 10 | Security and Negative Testing | PLANNED |
 | 11 | Three-Computer Integration and Live Testing | PLANNED |
@@ -228,27 +228,28 @@ loopback tests of the CA server and of the real CA process.
 
 ## Stage 8: Graphical User Interface
 
-**Status:** PLANNED
+**Status:** COMPLETED
 
 **Objective:** Meet REQ-001 with PySide6 windows for the CA and the clients.
 
 **Scope:**
-- `ui/common`, `ui/certificate_authority`, `ui/client`.
-- The windows start the existing `core` code and show its state. They contain no cryptography.
+- `ui/common` (theme, widgets, worker threads), `ui/certificate_authority`, `ui/client` (one window for Client A and B).
+- Qt-free backend helpers: `apps/certificate_authority/service.py` (enrollment, start and stop, counters, events), `apps/client_common/events.py` (messages and progress to stage updates). Small backend additions: an event observer in the CA handler, `Client.verify_ca_certificate`, `Client.cancel`, `Client.trace`.
+- `--gui` option for the three programs. The windows call the existing backend in `QThread` workers and show what it reports. They contain no cryptography and show no secret.
 
 **Dependencies:** Stages 5 to 7.
 
-**Expected deliverables:** The windows, the final entry points and GUI smoke tests.
+**Expected deliverables:** The windows, the `--gui` entry points and headless GUI tests.
 
 **Acceptance criteria:**
-- A user can run all three protocols from the windows.
-- Certificate fields, verification results, the message flow and key fingerprints are visible.
-- No secret key is displayed.
-- The GUI works on macOS and Windows.
+- A user can run enrollment, certificate request, certificate exchange, Master Key and Session Key from the windows only.
+- Certificate fields, verification results, the message flow and fingerprints are visible. Client A shows "sent", Client B shows "accepted".
+- No private key, Master Key, Session Key or nonce is displayed.
+- The GUI never blocks; closing a window stops its server, sockets and workers.
 
-**Automated tests:** Headless smoke tests that create the windows and check the displayed text.
+**Automated tests:** Headless (Qt `offscreen`) tests with the real backend: the whole flow through three windows, input checks, button states, failures, cancel, entry points, resource cleanup.
 
-**Manual verification:** Click through the whole flow on both operating systems.
+**Manual verification:** Click through the whole flow on macOS and on Windows (see README, "Graphical windows"). The owner moved the visual and manual verification to Stage 11; the automated headless tests and a native macOS rendering were done in this stage.
 
 **Security considerations:** SEC-040, SEC-041.
 

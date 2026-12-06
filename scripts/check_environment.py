@@ -14,6 +14,7 @@ import importlib.metadata
 import platform
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 from collections.abc import Iterable
@@ -178,6 +179,34 @@ def check_python_package(
     return CheckResult(name, Status.PASS, f"{version}, {module} imported")
 
 
+def check_qt_plugins(system: str | None = None, plugins: Path | None = None) -> CheckResult:
+    """On macOS, Qt cannot start when its plugin files are marked as hidden (read-only check)."""
+    name = "Qt plugins"
+    if (system or platform.system()) != "Darwin":
+        return CheckResult(name, Status.PASS, "no macOS hidden-file problem on this system")
+    try:
+        if plugins is None:
+            from PySide6.QtCore import QLibraryInfo
+
+            plugins = Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath))
+        hidden = [
+            path
+            for path in plugins.rglob("*")
+            if path.is_file() and path.stat().st_flags & stat.UF_HIDDEN
+        ]
+    except (ImportError, OSError) as error:
+        return CheckResult(name, Status.WARNING, f"cannot check the Qt plugin files: {error}")
+    if hidden:
+        return CheckResult(
+            name,
+            Status.FAIL,
+            f"macOS marked {len(hidden)} files as hidden, so the GUI cannot start "
+            f"(iCloud does this inside dot-folders such as .venv). "
+            f"Fix: chflags -R nohidden {plugins}; keep the environment in .venv.nosync",
+        )
+    return CheckResult(name, Status.PASS, "plugin files are visible")
+
+
 def check_ruff() -> CheckResult:
     try:
         completed = subprocess.run(
@@ -253,6 +282,7 @@ def run_checks(root: Path = PROJECT_ROOT) -> list[CheckResult]:
             required=True,
         ),
         check_python_package("pytest", "pytest", "pytest", required=False),
+        check_qt_plugins(),
         check_ruff(),
         check_tcp_sockets(),
         check_git(),

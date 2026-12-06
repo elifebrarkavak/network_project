@@ -3,11 +3,12 @@
 A Python application that lets two clients obtain certificates from a Certificate Authority and then
 establish a master key and a session key, following the three protocols given by the instructor.
 
-> **Status: Stage 7 of 12.** The repository contains the documentation, the development environment,
+> **Status: Stage 8 of 12.** The repository contains the documentation, the development environment,
 > the tests, the cryptographic primitives (`core/crypto`), the TCP infrastructure (`core/networking`),
 > X.509 certificates, the Certificate Authority, certificate request, exchange and verification between
 > Client A and Client B, the Master Key protocol (Protocol 2) and the Session Key protocol (Protocol 3),
-> all on one connection (terminal applications). **The GUI and encrypted messaging do not exist yet.**
+> all on one connection, as terminal applications and as graphical windows (`--gui`).
+> **Encrypted messaging does not exist yet.**
 
 ## Purpose
 
@@ -144,6 +145,35 @@ Run everything from the project root, each program in its own terminal, with the
 
 The CA creates a new key every time it starts, so after a CA restart the `[trust]` values must be replaced.
 Encrypted messaging with the session key is not implemented yet.
+
+### Graphical windows
+
+Each program also opens a window (dark theme, English) with `--gui`. No Enter key and no settings file
+are needed; the settings file, if present, only fills in the first values.
+
+```bash
+python -m apps.certificate_authority --gui
+python -m apps.client_a --gui
+python -m apps.client_b --gui
+```
+
+The flow on one computer: both clients generate their keys and show the fingerprints; the CA operator
+enrolls both fingerprints and starts the server (a new CA key is created at every start, so enrollment is
+locked while it runs); the CA certificate is exported; each client selects the file and **types** the CA
+fingerprint, verifies it, requests its certificate; Client B starts listening; Client A establishes the
+secure session. Enrollments live in memory for the session. No private key, Master Key, Session Key or
+nonce is ever shown.
+
+**macOS note.** If the project is in an iCloud-synced folder (for example the Desktop), iCloud can mark the
+files in `.venv` as hidden. Qt does not list hidden files and then stops with `Could not find the Qt
+platform plugin`. The programs and `scripts/check_environment.py` only detect this and print the fix; they
+change no files. Fix the environment once: keep it in `.venv.nosync` (iCloud does not sync that name) and
+clear the flag:
+
+```bash
+mv .venv .venv.nosync && ln -s .venv.nosync .venv
+chflags -R nohidden .venv.nosync
+```
 
 ## Documentation
 

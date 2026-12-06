@@ -95,7 +95,13 @@ def run_client(
     """Run Client A (initiator) or Client B (responder) from the terminal."""
     parser = argparse.ArgumentParser(prog=f"python -m apps.{role}", description="Stop with Ctrl+C.")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH, help="settings file")
-    config_path = parser.parse_args(argv).config
+    parser.add_argument("--gui", action="store_true", help="open the graphical window instead")
+    arguments = parser.parse_args(argv)
+    config_path = arguments.config
+    if arguments.gui:
+        from ui.client.main_window import run_gui  # Qt is loaded only for --gui
+
+        return run_gui(role, config_path)
     try:
         settings = load_client_settings(config_path, role)
     except SettingsError as error:

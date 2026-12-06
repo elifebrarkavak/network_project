@@ -32,6 +32,36 @@ from core.protocols.session_key_exchange import (
 RESPONDER_MAX_CONNECTIONS = 2
 PROTOCOL_FAILURES = (ProtocolError, CertificateError, CryptoError, NetworkError)
 
+TraceCallback = Callable[[str, str], None]
+
+
+class _TracedConnection:
+    """Tells `trace(direction, message_type)` about every message that was sent or received."""
+
+    def __init__(self, connection: Connection, trace: TraceCallback) -> None:
+        self._connection = connection
+        self._trace = trace
+
+    def send_message(self, message_type: str, payload: dict[str, object] | None = None) -> None:
+        self._connection.send_message(message_type, payload)
+        self._trace("sent", message_type)
+
+    def receive_message(self):
+        message = self._connection.receive_message()
+        self._trace("received", message.type)
+        return message
+
+    def close(self) -> None:
+        self._connection.close()
+
+    @property
+    def closed(self) -> bool:
+        return self._connection.closed
+
+
+def _traced(connection: Connection, trace: TraceCallback | None):
+    return connection if trace is None else _TracedConnection(connection, trace)
+
 
 class Client:
     """The part of Client A and Client B that is the same: key pair, certificate and protocols.
@@ -51,6 +81,8 @@ class Client:
         self.certificate: x509.Certificate | None = None
         self.peer_certificate: x509.Certificate | None = None
         self._keys: EstablishedKeys | None = None
+        self._connection: Connection | None = None
+        self.trace: TraceCallback | None = None  # a window may watch the messages of a connection
 
     @property
     def master_key(self) -> bytes | None:
@@ -70,25 +102,42 @@ class Client:
     def peer_public_key(self) -> RSAPublicKey | None:
         return None if self.peer_certificate is None else self.peer_certificate.public_key()
 
-    def obtain_certificate(self) -> x509.Certificate:
-        """Ask the CA for a certificate and accept it only after it has been fully verified."""
+    def verify_ca_certificate(self) -> x509.Certificate:
+        """Load the trusted CA certificate from its file and check it against the fingerprint.
+
+        The fingerprint is the one that the user got over a trusted channel (never computed from
+        the file). Nothing else works before this succeeds.
+        """
         settings = self.settings
         if settings.ca_certificate_path is None or settings.ca_fingerprint is None:
             raise SettingsError("set ca_certificate and ca_fingerprint in [trust]")
-        ca_certificate = load_trusted_ca_certificate(
+        self.ca_certificate = None
+        self.ca_certificate = load_trusted_ca_certificate(
             settings.ca_certificate_path, settings.ca_fingerprint
         )
+        return self.ca_certificate
+
+    def obtain_certificate(self) -> x509.Certificate:
+        """Ask the CA for a certificate and accept it only after it has been fully verified."""
+        settings = self.settings
+        ca_certificate = self.verify_ca_certificate()
         request = create_certificate_request(self._private_key, settings.subject_id)
         with Connection.connect(
             settings.ca_host, settings.ca_port, settings.timeout_seconds
         ) as connection:
+            self._connection = connection
             certificate = request_certificate(connection, request)
         verify_client_certificate(
             certificate, ca_certificate, settings.subject_id, self._private_key.public_key()
         )
-        self.ca_certificate = ca_certificate
         self.certificate = certificate
         return certificate
+
+    def cancel(self) -> None:
+        """Close the connection that is in use (from another thread). The operation then fails."""
+        connection = self._connection
+        if connection is not None:
+            connection.close()
 
     def exchange_with_peer(self) -> x509.Certificate:
         """Client A: connect to Client B, send the own certificate and verify the one of B."""
@@ -120,7 +169,8 @@ class Client:
             self.settings.responder_port,
             self.settings.timeout_seconds,
         ) as connection:
-            keys = self._initiate_protocols(connection, on_exchange, progress)
+            self._connection = connection
+            keys = self._initiate_protocols(_traced(connection, self.trace), on_exchange, progress)
         self._keys = keys
         return keys
 
@@ -174,6 +224,7 @@ class Client:
 
         def handle(connection: Connection) -> None:
             self._keys = None  # a new handshake never keeps the keys of an older one
+            connection = _traced(connection, self.trace)
             try:
                 peer_certificate = respond_to_exchange(
                     connection, certificate, ca_certificate, settings.expected_peer_id

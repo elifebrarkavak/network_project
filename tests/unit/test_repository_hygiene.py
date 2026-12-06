@@ -13,7 +13,8 @@ MAX_SCANNED_FILE_BYTES = 1_000_000
 
 MUST_BE_IGNORED = [
     ".env",
-    ".venv/bin/python",
+    ".venv",  # a real folder or a symlink to .venv.nosync
+    ".venv.nosync/bin/python",
     "config/settings.toml",
     "runtime/client_a/anything.bin",
     "keys/client_a.bin",

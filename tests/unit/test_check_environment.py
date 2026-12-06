@@ -1,3 +1,5 @@
+import os
+import stat
 import subprocess
 import sys
 
@@ -131,3 +133,22 @@ def test_script_runs_cleanly_in_the_real_project(project_root):
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert "[FAIL" not in completed.stdout
     assert "Summary:" in completed.stdout
+
+
+def test_qt_plugins_need_no_check_outside_macos():
+    assert env.check_qt_plugins("Windows").status is env.Status.PASS
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="the hidden flag exists only on macOS")
+def test_hidden_qt_plugin_files_are_reported_but_not_changed(tmp_path):
+    plugin = tmp_path / "platforms" / "libqexample.dylib"
+    plugin.parent.mkdir()
+    plugin.write_bytes(b"x")
+    assert env.check_qt_plugins("Darwin", tmp_path).status is env.Status.PASS
+
+    os.chflags(plugin, os.stat(plugin).st_flags | stat.UF_HIDDEN)
+    result = env.check_qt_plugins("Darwin", tmp_path)
+
+    assert result.status is env.Status.FAIL
+    assert "chflags -R nohidden" in result.detail
+    assert os.stat(plugin).st_flags & stat.UF_HIDDEN  # the check changes nothing
