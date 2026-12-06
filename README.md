@@ -83,7 +83,7 @@ python -m pip install -r requirements-dev.txt
 
 A computer that only runs the application needs `requirements.txt` instead of `requirements-dev.txt`.
 
-Only macOS on Apple Silicon has been tested so far. Windows is planned, not tested.
+Only macOS on Apple Silicon has been tested (the automated suite and a manual run on one computer). **Windows has not been tested, and the three-computer LAN setup has not been tried yet.**
 
 ## Using the virtual environment
 

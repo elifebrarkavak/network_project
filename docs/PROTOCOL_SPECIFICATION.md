@@ -6,9 +6,9 @@ How to read it:
 
 - **Part A** (sections 2.1, 3.1, 4.1) is a transcription of the PDF figures on p.2 and p.3. Nothing is
   changed.
-- **Part B** (sections 2.2, 3.2, 4.2, 5, 6) is a proposal for a modern implementation. Every item is
-  **proposed and not approved**. The protocols of the PDF are not replaced by TLS, Diffie-Hellman or any
-  other protocol.
+- **Part B** (sections 2.2, 3.2, 4.2, 5, 6, 6a) describes the implementation, with modern adaptations.
+  Every adaptation is a working design of the team, **not approved by the instructor**. The protocols of
+  the PDF are not replaced by TLS, Diffie-Hellman or any other protocol.
 
 ## 1. Notation
 
@@ -94,9 +94,9 @@ A holds C<sub>B</sub> and trusts PU<sub>b</sub>. B holds C<sub>A</sub> and trust
 - The formula contains a timestamp T. The field list asks for a Validity Period and a Serial Number.
 - The figure does not say how the CA checks that the requester really is A (OQ-06).
 
-### 2.2 Part B: proposed implementation (not approved)
+### 2.2 Part B: implementation (Stages 4 and 5, not approved by the instructor)
 
-| Original element | Proposed |
+| Original element | Implementation |
 |---|---|
 | Hash H | SHA-256 |
 | Encrypt the hash with PR<sub>auth</sub> | RSA-PSS signature (SHA-256), made by the X.509 signing API of the `cryptography` library (implemented in Stage 4). The receiver verifies it. It does not "decrypt to recover the hash" (OQ-02). |
@@ -281,13 +281,16 @@ changed. Working design, approved by the owner, not part of the PDF and not conf
 | Failure | An invalid, replayed, reordered or unauthentic message ends the session: the connection is closed and the keys are dropped. A lost connection ends it too. A new connection runs all protocols again. |
 | Not provided | Delivery receipts (a sent message is "Sent", never "Delivered"), forward secrecy, persistent history. |
 
-## 7. Summary of proposed changes
+## 7. Summary of the changes to the PDF
 
-| PDF element | Proposal | Status | Question |
+"Not approved" means: not confirmed by the instructor. All are implemented. OQ-08 (key transport or
+agreement) and OQ-13 (presentation and submission) are still open.
+
+| PDF element | Implementation | Status | Question |
 |---|---|---|---|
 | Encrypt a hash with the CA private key | RSA-PSS signature | Not approved | OQ-02 |
 | E(PR<sub>a</sub>, K) in message 4 | RSA-PSS signature inside an AES-GCM package wrapped with RSA-OAEP (implemented, Stage 6) | Not approved | OQ-02, OQ-03 |
 | K<sub>s</sub> in message 4 | Read as Km (used in Stage 6) | Not approved | OQ-01 |
 | ID<sub>B</sub> in message 2 | Added to the encrypted content | Not approved | OQ-03 |
-| Simplified X.509 | JSON structure with canonical bytes | Not approved | OQ-04 |
+| Oversimplified X.509 | Real X.509 certificates and PKCS #10 requests with the required fields (Stage 4) | Not approved | OQ-04 |
 | f | SHA-256(N) (implemented, Stage 7) | Not approved | OQ-07 |

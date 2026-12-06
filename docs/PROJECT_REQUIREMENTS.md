@@ -129,7 +129,7 @@ Whether the certificate is a real X.509 (DER) object or a simplified custom stru
 |---|---|
 | Written in the PDF | The project must contain a GUI (REQ-001). |
 | Not written in the PDF | What the GUI must show or allow. |
-| Team decision | PySide6 (DEC-002). The planned content is in the roadmap, Stage 8. |
+| Team decision | PySide6 (DEC-002). Implemented in Stage 8 (see the roadmap). |
 
 ## 7. Presentation requirements
 
