@@ -7,8 +7,17 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 from cryptography.x509.oid import NameOID, SignatureAlgorithmOID
 
-from core.certificates.constants import FINGERPRINT_PATTERN, MAX_CSR_SIZE_BYTES, SUBJECT_ID_PATTERN
-from core.certificates.exceptions import CertificateRequestError, EnrollmentError
+from core.certificates.constants import (
+    FINGERPRINT_PATTERN,
+    MAX_CSR_SIZE_BYTES,
+    PLACEHOLDER_FINGERPRINT,
+    SUBJECT_ID_PATTERN,
+)
+from core.certificates.exceptions import (
+    CertificateRequestError,
+    EnrollmentError,
+    EnrollmentTableError,
+)
 from core.crypto.exceptions import InvalidKeyError
 from core.crypto.hashing import constant_time_equal, public_key_fingerprint
 from core.crypto.validation import require_rsa_public_key
@@ -33,6 +42,32 @@ def normalize_fingerprint(text: str) -> str | None:
     """
     cleaned = "".join(ch for ch in text.lower() if ch not in " :\t\r\n")
     return cleaned if FINGERPRINT_PATTERN.fullmatch(cleaned) else None
+
+
+def validate_enrollment_table(enrolled_clients: Mapping[str, str]) -> None:
+    """The one policy for who may be enrolled. The CA, the settings file and the windows use it.
+
+    Every subject ID and fingerprint must be well formed, the all-zero placeholder is not a key,
+    and one public key (one fingerprint) can stand for only one subject ID.
+    """
+    owners: dict[str, str] = {}
+    for subject_id, fingerprint in enrolled_clients.items():
+        if not is_valid_subject_id(subject_id):
+            raise EnrollmentTableError(f"invalid client ID {subject_id!r}")
+        if not isinstance(fingerprint, str) or not FINGERPRINT_PATTERN.fullmatch(fingerprint):
+            raise EnrollmentTableError(
+                f"the fingerprint of {subject_id} must be 64 lowercase hexadecimal digits"
+            )
+        if fingerprint == PLACEHOLDER_FINGERPRINT:
+            raise EnrollmentTableError(
+                f"the fingerprint of {subject_id} is the all-zero placeholder, not a public key"
+            )
+        if fingerprint in owners:
+            raise EnrollmentTableError(
+                f"{subject_id} has the same public key fingerprint as {owners[fingerprint]}: "
+                "one key cannot be enrolled for two subject IDs"
+            )
+        owners[fingerprint] = subject_id
 
 
 def _subject_id(subject: x509.Name) -> str:

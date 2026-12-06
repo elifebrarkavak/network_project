@@ -8,6 +8,12 @@ PROTOCOL_VERSION = 1
 MAX_MESSAGE_TYPE_LENGTH = 64
 
 DEFAULT_TIMEOUT_SECONDS = 10.0
+
+# A peer that vanished without closing (cable pulled, computer asleep) is found by TCP keepalive
+# probes: about 30 + 3 * 10 seconds of silence on an idle connection.
+KEEPALIVE_IDLE_SECONDS = 30
+KEEPALIVE_INTERVAL_SECONDS = 10
+KEEPALIVE_PROBES = 3
 POLL_INTERVAL_SECONDS = 0.1
 DEFAULT_MAX_CONNECTIONS = 8
 LISTEN_BACKLOG = 128

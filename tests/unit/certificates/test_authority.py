@@ -11,9 +11,10 @@ from cryptography.x509.oid import NameOID, SignatureAlgorithmOID
 
 from core.certificates.authority import CertificateAuthority
 from core.certificates.constants import CLOCK_SKEW_TOLERANCE, ISSUER_COMMON_NAME
-from core.certificates.exceptions import EnrollmentError
+from core.certificates.exceptions import EnrollmentError, EnrollmentTableError
 from core.certificates.requests import create_certificate_request
 from core.certificates.serialization import certificate_to_der, load_certificate_der
+from core.crypto.hashing import public_key_fingerprint
 from core.crypto.signatures import PSS_PADDING
 
 UNUSED_USAGE_FLAGS = ["content_commitment", "data_encipherment", "key_agreement", "crl_sign"]
@@ -237,3 +238,29 @@ def test_an_unenrolled_subject_or_key_is_refused_with_one_message(
 def test_without_enrolled_clients_nobody_gets_a_certificate(request_a):
     with pytest.raises(EnrollmentError):
         CertificateAuthority({}).issue_certificate(request_a)
+
+
+BAD_TABLES = {
+    "one-key-for-two-ids": lambda fp: {"client-a": fp, "client-b": fp},
+    "case-only-difference": lambda fp: {"client-a": fp, "client-b": fp.upper()},
+    "placeholder": lambda fp: {"client-a": "0" * 64},
+    "bad-id": lambda fp: {"bad id": fp},
+    "short-fingerprint": lambda fp: {"client-a": fp[:-1]},
+    "not-text": lambda fp: {"client-a": 5},
+}
+
+
+@pytest.mark.parametrize("make_table", BAD_TABLES.values(), ids=BAD_TABLES)
+def test_a_ca_cannot_be_created_with_a_bad_enrollment_table(client_a_key, make_table):
+    """The policy is in the CA itself, so every caller (command line, window, code) obeys it."""
+    fingerprint = public_key_fingerprint(client_a_key.public_key())
+
+    with pytest.raises(EnrollmentTableError):
+        CertificateAuthority(make_table(fingerprint))
+
+
+def test_a_ca_without_enrollment_certifies_nobody(client_a_key):
+    authority = CertificateAuthority({})
+
+    with pytest.raises(EnrollmentError):
+        authority.issue_certificate(create_certificate_request(client_a_key, "client-a"))

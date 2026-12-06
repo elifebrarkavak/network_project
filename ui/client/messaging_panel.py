@@ -85,11 +85,6 @@ class ConversationView(QScrollArea):
             line.addStretch()
         self._layout.insertLayout(self._layout.count() - 1, line)
 
-    def add_note(self, text: str) -> None:
-        note = muted_label(text)
-        note.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._layout.insertWidget(self._layout.count() - 1, note)
-
     def clear(self) -> None:
         self._messages.clear()
         while self._layout.count() > 1:

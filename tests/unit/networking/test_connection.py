@@ -1,4 +1,5 @@
 import socket
+import sys
 import threading
 import time
 
@@ -243,3 +244,22 @@ def test_closing_wakes_an_idle_receive():
 
     assert not reader.is_alive() and isinstance(errors[0], ConnectionClosedError)
     other.close()
+
+
+def test_tcp_connections_probe_an_idle_peer_with_keepalive():
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen()
+    client = Connection.connect("127.0.0.1", listener.getsockname()[1], TIMEOUT_SECONDS)
+    accepted, _ = listener.accept()
+    server_side = Connection(accepted, TIMEOUT_SECONDS)
+    try:
+        for connection in (client, server_side):
+            assert connection._sock.getsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE)
+            idle = getattr(socket, "TCP_KEEPIDLE", None) or getattr(socket, "TCP_KEEPALIVE", None)
+            if idle is not None and sys.platform != "win32":
+                assert connection._sock.getsockopt(socket.IPPROTO_TCP, idle) == 30
+    finally:
+        client.close()
+        server_side.close()
+        listener.close()

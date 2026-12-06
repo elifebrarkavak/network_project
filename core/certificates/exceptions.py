@@ -19,3 +19,7 @@ class EnrollmentError(CertificateError):
 
     def __init__(self) -> None:
         super().__init__("certificate request is not allowed")
+
+
+class EnrollmentTableError(CertificateError):
+    """The table of enrolled clients is not acceptable. The text is for the operator."""

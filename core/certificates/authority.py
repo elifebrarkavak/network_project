@@ -13,7 +13,11 @@ from core.certificates.constants import (
     ISSUER_COMMON_NAME,
     MAX_CLIENT_VALIDITY_DAYS,
 )
-from core.certificates.validation import ensure_enrolled, parse_certificate_request
+from core.certificates.validation import (
+    ensure_enrolled,
+    parse_certificate_request,
+    validate_enrollment_table,
+)
 from core.crypto.hashing import public_key_fingerprint
 from core.crypto.rsa import generate_rsa_private_key
 from core.crypto.signatures import PSS_PADDING
@@ -54,6 +58,7 @@ class CertificateAuthority:
     ) -> None:
         if not 1 <= client_validity_days <= MAX_CLIENT_VALIDITY_DAYS:
             raise ValueError(f"client validity must be 1 to {MAX_CLIENT_VALIDITY_DAYS} days")
+        validate_enrollment_table(enrolled_clients)  # fail closed: a bad table starts no CA
         self._enrolled_clients = dict(enrolled_clients)
         self._client_validity = timedelta(days=client_validity_days)
         self._private_key = generate_rsa_private_key()

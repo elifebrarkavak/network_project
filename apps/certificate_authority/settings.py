@@ -8,7 +8,8 @@ from core.certificates.constants import (
     FINGERPRINT_PATTERN,
     MAX_CLIENT_VALIDITY_DAYS,
 )
-from core.certificates.validation import is_valid_subject_id
+from core.certificates.exceptions import EnrollmentTableError
+from core.certificates.validation import is_valid_subject_id, validate_enrollment_table
 from core.networking.constants import (
     DEFAULT_MAX_CONNECTIONS,
     DEFAULT_TIMEOUT_SECONDS,
@@ -67,6 +68,10 @@ def _enrolled_clients(table: Mapping[str, object]) -> dict[str, str]:
         if not isinstance(fingerprint, str) or not FINGERPRINT_PATTERN.fullmatch(fingerprint):
             raise SettingsError(f"the fingerprint of {subject_id} must be 64 hexadecimal digits")
         enrolled[subject_id] = fingerprint
+    try:
+        validate_enrollment_table(enrolled)  # placeholders and shared keys are refused
+    except EnrollmentTableError as error:
+        raise SettingsError(f"[{ENROLLED_CLIENTS_SECTION}]: {error}") from None
     return enrolled
 
 

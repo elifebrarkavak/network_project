@@ -121,7 +121,7 @@ python -m apps.certificate_authority --export-ca-certificate runtime/ca.pem
 
 It prints its address and the fingerprint of its certificate. The CA key and certificate are new at
 every start. A client is certified only when its public key fingerprint is listed in
-`[enrolled_clients]`; the all-zero example values match no key. Options: `--config`, `--host`, `--port`.
+`[enrolled_clients]`, which is empty in the example (so nobody is certified); a fingerprint can be enrolled for one client ID only. Options: `--config`, `--host`, `--port`.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ### Clients and the manual enrollment flow

@@ -2,14 +2,49 @@ import contextlib
 import math
 import select
 import socket
+import sys
 import threading
 import time
 from typing import Self
 
-from core.networking.constants import DEFAULT_TIMEOUT_SECONDS, POLL_INTERVAL_SECONDS
+from core.networking.constants import (
+    DEFAULT_TIMEOUT_SECONDS,
+    KEEPALIVE_IDLE_SECONDS,
+    KEEPALIVE_INTERVAL_SECONDS,
+    KEEPALIVE_PROBES,
+    POLL_INTERVAL_SECONDS,
+)
 from core.networking.exceptions import ConnectionClosedError, NetworkError, NetworkTimeoutError
 from core.networking.framing import receive_frame, send_frame
 from core.networking.messages import Message, decode_message, encode_message
+
+
+def enable_keepalive(sock: socket.socket) -> None:
+    """Ask the operating system to probe an idle connection. Without it a peer that disappeared
+    silently would be waited for forever by a quiet chat. Best effort: where an option does not
+    exist (for example on a Unix socket pair) the connection simply works without it."""
+    with contextlib.suppress(OSError, AttributeError, ValueError):
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+        if sys.platform == "win32":
+            milliseconds = 1000
+            sock.ioctl(
+                socket.SIO_KEEPALIVE_VALS,
+                (
+                    1,
+                    KEEPALIVE_IDLE_SECONDS * milliseconds,
+                    KEEPALIVE_INTERVAL_SECONDS * milliseconds,
+                ),
+            )
+            return
+        # Linux calls the idle option TCP_KEEPIDLE, macOS calls it TCP_KEEPALIVE.
+        idle = getattr(socket, "TCP_KEEPIDLE", None) or getattr(socket, "TCP_KEEPALIVE", None)
+        for option, value in (
+            (idle, KEEPALIVE_IDLE_SECONDS),
+            (getattr(socket, "TCP_KEEPINTVL", None), KEEPALIVE_INTERVAL_SECONDS),
+            (getattr(socket, "TCP_KEEPCNT", None), KEEPALIVE_PROBES),
+        ):
+            if option is not None:
+                sock.setsockopt(socket.IPPROTO_TCP, option, value)
 
 
 class Connection:
@@ -25,6 +60,7 @@ class Connection:
 
     def __init__(self, sock: socket.socket, timeout: float = DEFAULT_TIMEOUT_SECONDS) -> None:
         sock.settimeout(timeout)
+        enable_keepalive(sock)
         self._sock = sock
         self._timeout = timeout
         self._receive_deadline = 0.0

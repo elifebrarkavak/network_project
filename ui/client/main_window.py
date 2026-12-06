@@ -743,6 +743,12 @@ class ClientWindow(QMainWindow):
         if event.kind == KIND_REJECTED:
             self.log.add(f"Message rejected: {event.reason}", "error")
             self.stages.set_stage(Stage.SECURE_MESSAGING, StageStatus.FAILED.value, event.reason)
+        else:  # the stage was completed, but the session it describes is over now
+            self.stages.set_stage(
+                Stage.SECURE_MESSAGING,
+                StageStatus.COMPLETED.value,
+                f"Session ended: {event.reason}",
+            )
         self.log.add("Session disconnected", "warning")
         self.messaging.set_session(False, "Session disconnected", "warning", None)
         self.messaging.notice.show_message(

@@ -4,8 +4,11 @@ These are the security requirements of this project. They come from good practic
 does not list them, so they are not extra grading requirements. They are the rules the team follows
 while implementing the PDF's protocols.
 
-Status at the end of Stage 1: **none of these requirements is implemented yet**. Only the repository
-protections in section 14 are active.
+Status after Stage 10: the requirements are implemented and covered by automated tests, with these
+decisions: private keys are kept in memory only and never stored (SEC-003, SEC-004); there is no cache of
+old nonces, because every nonce lives in one handshake and the state machines reject repeats (SEC-023);
+the GUI shows no key fingerprint of Km or Ks (SEC-041). Messaging (Stage 9) is an extension of the
+project, not a PDF requirement. Nothing here has been verified on Windows or on three computers yet.
 
 Stages refer to [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 

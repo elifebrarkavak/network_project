@@ -18,7 +18,7 @@ def test_example_settings_file_is_valid(project_root):
     assert settings.timeout_seconds == 10
     assert settings.max_connections == 8
     assert settings.client_validity_days == 30
-    assert set(settings.enrolled_clients) == {"client-a", "client-b"}
+    assert settings.enrolled_clients == {}  # the example enrolls nobody: the CA certifies nobody
 
 
 def test_all_settings_are_read(tmp_path):
@@ -99,3 +99,25 @@ def test_unreadable_settings_file_is_rejected(tmp_path):
         load_settings(tmp_path / "missing.toml")
     with pytest.raises(SettingsError, match="cannot read"):
         load_settings(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "table, message",
+    [
+        (f'client-a = "{FINGERPRINT}"\nclient-b = "{FINGERPRINT}"', "same public key fingerprint"),
+        (f'client-a = "{FINGERPRINT}"\nclient-b = "{FINGERPRINT.upper()}"', "same public key"),
+        (f'client-a = "{"0" * 64}"', "all-zero placeholder"),
+        (f'client-a = "{FINGERPRINT}"\nclient-b = "{"0" * 64}"', "all-zero placeholder"),
+    ],
+)
+def test_one_key_for_two_ids_and_the_zero_placeholder_are_refused(tmp_path, table, message):
+    with pytest.raises(SettingsError, match=message):
+        load_settings(write(tmp_path, f"[enrolled_clients]\n{table}\n"))
+
+
+def test_distinct_keys_for_distinct_ids_are_accepted(tmp_path):
+    table = f'client-a = "{FINGERPRINT}"\nclient-b = "{"cd" * 32}"'
+
+    settings = load_settings(write(tmp_path, f"[enrolled_clients]\n{table}\n"))
+
+    assert set(settings.enrolled_clients) == {"client-a", "client-b"}

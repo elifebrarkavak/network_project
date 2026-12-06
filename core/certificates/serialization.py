@@ -18,7 +18,7 @@ def _load(data: bytes, loader) -> x509.Certificate:
         raise CertificateRequestError("certificate has an invalid size")
     try:
         return loader(data)
-    except ValueError:
+    except (ValueError, x509.InvalidVersion):  # a version field outside the X.509 versions
         raise CertificateRequestError("invalid certificate") from None
 
 

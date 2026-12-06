@@ -99,3 +99,18 @@ def test_an_unwritable_export_path_is_reported(config, tmp_path, capsys):
 def test_an_invalid_port_argument_is_refused(config):
     with pytest.raises(SystemExit):
         main(["--config", str(config), "--port", "70000"], stopped_event())
+
+
+@pytest.mark.parametrize("fingerprint_b", ["ab" * 32, "0" * 64], ids=["shared-key", "placeholder"])
+def test_the_command_line_refuses_a_bad_enrollment_table(tmp_path, capsys, fingerprint_b):
+    path = tmp_path / "settings.toml"
+    path.write_text(
+        f'[enrolled_clients]\nclient-a = "{"ab" * 32}"\nclient-b = "{fingerprint_b}"\n',
+        encoding="utf-8",
+    )
+
+    code = main(["--config", str(path), "--port", "0"], stopped_event())
+
+    assert code == EXIT_CONFIG_ERROR
+    assert "Configuration error" in capsys.readouterr().err
+    assert no_server_threads()  # nothing was started

@@ -1,5 +1,7 @@
 """Secure messaging through the two client windows, with real loopback TCP and the real backend."""
 
+import threading
+
 import pytest
 from gui_lab import (
     all_texts,
@@ -12,6 +14,9 @@ from gui_lab import (
 )
 
 from apps.client_common.events import Stage
+from core.networking.connection import Connection
+from core.networking.constants import LOOPBACK_HOST
+from core.networking.exceptions import NetworkError
 from core.protocols.secure_messaging import MAX_MESSAGE_BYTES
 
 TURKISH = "Merhaba dünya! Şişli'de çay içelim mi? ığüşöç İĞÜŞÖÇ 👍"
@@ -113,6 +118,7 @@ def test_disconnecting_ends_the_session_on_both_sides_and_a_new_one_can_start(se
         assert window.messaging.status_badge.text() == "Session disconnected"
         assert not window.messaging.input.isEnabled()
         assert "Session disconnected" in window.log.toPlainText()
+        assert window.stages.detail_of(Stage.SECURE_MESSAGING).startswith("Session ended")
     assert (a._client.master_key, a._client.session_key) == (None, None)
     assert a.establish_button.isEnabled() and b.stop_listen_button.isEnabled()
 
@@ -137,6 +143,14 @@ def test_an_invalid_message_on_the_wire_ends_the_session_and_shows_nothing(sessi
     assert stage_status(b, Stage.SECURE_MESSAGING) == "Failed"
     assert "Messages cannot be sent" in b.messaging.notice.text()
 
+    # one bad message ends only that session: the listener goes on and serves a new one
+    assert b.listener_badge.text() == "Listening"
+    wait_for(lambda: not a.messaging.send_button.isEnabled(), "Client A to notice")
+    establish(a, b.peer_port_spin.value(), wait_for)
+    wait_for(lambda: b.messaging.send_button.isEnabled(), "the new session")
+    send(a, SECRET, wait_for, sent_count=1)
+    wait_for(lambda: shown(b) == [(False, SECRET)], "the message in the new session")
+
 
 def test_closing_a_window_ends_the_session_and_releases_everything(session, wait_for):
     a, b = session["a"], session["b"]
@@ -148,3 +162,51 @@ def test_closing_a_window_ends_the_session_and_releases_everything(session, wait
     assert b.listener_badge.text() == "Listening"  # Client B goes on listening
     b.close()
     assert not b._tasks.busy and not b._sessions.busy
+
+
+def test_a_second_session_is_refused_while_one_is_active_and_the_first_goes_on(session, wait_for):
+    a, b = session["a"], session["b"]
+    first_channel = b._channel
+    second_events = []
+
+    second = a._client.open_secure_session()  # a second connection of the same Client A
+    reader = threading.Thread(target=lambda: second.run(second_events.append))
+    reader.start()
+    wait_for(lambda: not reader.is_alive(), "the second session to end")  # the GUI thread runs
+
+    assert [event.kind for event in second_events] == ["closed"]  # B closed the second session
+    assert "second secure session was refused" in b.log.toPlainText()
+    assert b._channel is first_channel and first_channel.ready
+    send(b, "first session still works", wait_for, sent_count=1)
+    wait_for(lambda: shown(a) == [(False, "first session still works")], "the first session")
+
+
+def test_the_complete_flow_from_key_generation_to_resource_cleanup(world, wait_for, free_port):
+    """Key generation, enrollment, CA trust and certificates come from the `world` setup. Then:
+    certificate exchange, Master Key, Session Key, messages both ways, disconnect and closing."""
+    ca, a, b = world["ca"], world["a"], world["b"]
+    assert ca.issued_card.value_label.text() == "2"  # both certificates were issued by the CA
+    port = free_port()
+    start_listening(b, port, wait_for)
+    establish(a, port, wait_for)
+    wait_for(lambda: b.messaging.send_button.isEnabled(), "the secure session")
+    assert [stage_status(window, stage) for window in (a, b) for stage in Stage] == [
+        "Completed"
+    ] * (2 * len(Stage))
+
+    send(a, TURKISH, wait_for, sent_count=1)
+    wait_for(lambda: shown(b) == [(False, TURKISH)], "the message at Client B")
+    send(b, SECRET, wait_for, sent_count=2)
+    wait_for(lambda: shown(a) == [(True, TURKISH), (False, SECRET)], "the reply at Client A")
+    click(a.messaging.disconnect_button)
+    wait_for(lambda: not b.messaging.send_button.isEnabled(), "the disconnect")
+    assert (a._client.master_key, a._client.session_key) == (None, None)
+
+    for window in (a, b, ca):
+        window.close()
+    for closed_port in (port, world["ca_port"]):
+        with pytest.raises(NetworkError):
+            Connection.connect(LOOPBACK_HOST, closed_port, timeout=1.0)
+    for window in (a, b, ca):
+        assert not window._tasks.busy
+    assert not a._sessions.busy and not b._sessions.busy

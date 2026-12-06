@@ -62,6 +62,7 @@ CLOSE_PLAINTEXT = b"secure-session-close"
 
 MAX_MESSAGE_BYTES = 4096
 MAX_MESSAGES_PER_DIRECTION = 10_000
+LIMIT_REACHED_TEXT = "the message limit of this session is reached: start a new session"
 MAX_NONCE_ATTEMPTS = 8
 CLOSE_LOCK_WAIT_SECONDS = 1.0
 SEQUENCE_BYTES = 8
@@ -177,6 +178,7 @@ class SecureChannel:
         self._on_end = on_end
         self._state = ChannelState.NEW
         self._ended = False
+        self._close_reason: str | None = None
         self._state_lock = threading.Lock()
         self._send_lock = threading.Lock()
         self._send_sequence = self._receive_sequence = 0
@@ -225,13 +227,16 @@ class SecureChannel:
         with self._send_lock:
             if self._state is not ChannelState.READY:
                 raise SecureMessagingError("the secure session is not ready")
-            return self._send(SECURE_MESSAGE, encoded)
+            if self._send_sequence < MAX_MESSAGES_PER_DIRECTION:
+                return self._send(SECURE_MESSAGE, encoded)
+        # The limit is reached. End the session in an orderly way, so the peer is told and both
+        # sides see the real reason (a new session gets new keys and counters).
+        self.close(LIMIT_REACHED_TEXT)
+        raise SecureMessagingError(LIMIT_REACHED_TEXT, KIND_CLOSED)
 
     def _send(self, message_type: str, plaintext: bytes) -> int:
         """Encrypt and send under the send lock. The sequence number and the nonce are used up
         before the message leaves, so none of them can be used twice."""
-        if self._send_sequence >= MAX_MESSAGES_PER_DIRECTION:
-            raise self._fail("the message limit of this session is reached", KIND_REJECTED)
         sequence = self._send_sequence
         self._send_sequence += 1
         try:
@@ -278,7 +283,7 @@ class SecureChannel:
             )
         except SecureMessagingError:
             if self._state is ChannelState.CLOSED:  # closed from this side while waiting
-                return Ended("the session was closed", KIND_CLOSED)
+                return Ended(self._close_reason or "the session was closed", KIND_CLOSED)
             raise
         if kind == SECURE_SESSION_CLOSE:
             self._finish(ChannelState.CLOSED)
@@ -321,6 +326,8 @@ class SecureChannel:
         sequence = payload[SEQUENCE_FIELD]
         if type(sequence) is not int or sequence != self._receive_sequence:
             raise self._fail("a secure message is out of order, repeated or from another session")
+        if message_type == SECURE_MESSAGE and sequence >= MAX_MESSAGES_PER_DIRECTION:
+            raise self._fail("the peer exceeded the message limit of this session")
         sealed = b64_decode(payload[CIPHERTEXT_FIELD])
         if not MIN_CIPHERTEXT_BYTES <= len(sealed) <= MAX_CIPHERTEXT_BYTES:
             raise self._fail("a secure message has an invalid size")
@@ -351,13 +358,16 @@ class SecureChannel:
 
     # --- ending ------------------------------------------------------------------------------
 
-    def close(self) -> None:
-        """End the session: tell the peer (authenticated), close the connection, drop the keys."""
+    def close(self, reason: str | None = None) -> None:
+        """End the session: tell the peer (authenticated), close the connection, drop the keys.
+
+        `reason` is what the local reader reports in its `Ended` event."""
         with self._state_lock:
             if self._state in (ChannelState.CLOSED, ChannelState.FAILED):
                 return
             was_ready = self._state is ChannelState.READY
             self._state = ChannelState.CLOSED
+            self._close_reason = reason
         if was_ready and self._send_lock.acquire(timeout=CLOSE_LOCK_WAIT_SECONDS):
             try:
                 self._send_closed_notice()

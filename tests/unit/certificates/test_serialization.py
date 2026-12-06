@@ -59,3 +59,17 @@ def test_invalid_pem_is_rejected(certificate_a, make_bad):
 
     with pytest.raises(CertificateRequestError):
         load_certificate_pem(data)
+
+
+def with_invalid_version(der):
+    """The certificate with its version field set to 4, which X.509 does not define."""
+    marker = b"\xa0\x03\x02\x01\x02"  # [0] EXPLICIT INTEGER 2, the version "v3"
+    assert der.count(marker) == 1
+    return der.replace(marker, b"\xa0\x03\x02\x01\x03")
+
+
+def test_a_certificate_with_an_invalid_version_is_rejected_in_a_controlled_way(certificate_a):
+    der = with_invalid_version(certificate_to_der(certificate_a))
+
+    with pytest.raises(CertificateRequestError, match="invalid certificate"):
+        load_certificate_der(der)

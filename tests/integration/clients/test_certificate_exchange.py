@@ -321,3 +321,23 @@ def test_an_unreachable_ca_is_reported(lab):
     with pytest.raises(NetworkError):
         lab.a.obtain_certificate()
     assert lab.a.certificate is None
+
+
+def test_a_certificate_with_an_invalid_version_is_reported_and_the_responder_goes_on(lab, connect):
+    lab.obtain_certificates()
+    results = Results()
+    responder = lab.start_responder(results)
+    der = certificate_to_der(lab.a.certificate)
+    marker = b"\xa0\x03\x02\x01\x02"  # the version field "v3"
+    bad = der.replace(marker, b"\xa0\x03\x02\x01\x03")
+    assert bad != der
+
+    connection = connect(responder)
+    connection.send_message(CERTIFICATE_EXCHANGE, {"certificate": b64_encode(bad)})
+
+    with pytest.raises(ConnectionClosedError):
+        connection.receive_message()
+    assert isinstance(results.first(), CertificateError)  # reported, not an unhandled exception
+    good = connect(responder)  # and the responder still answers a valid certificate
+    good.send_message(CERTIFICATE_EXCHANGE, {"certificate": b64_encode(der)})
+    assert good.receive_message().type == CERTIFICATE_EXCHANGE

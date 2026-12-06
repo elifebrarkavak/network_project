@@ -24,8 +24,13 @@ from apps.certificate_authority.server import (
 )
 from apps.certificate_authority.settings import CASettings
 from core.certificates.authority import CertificateAuthority
+from core.certificates.exceptions import CertificateError, EnrollmentTableError
 from core.certificates.serialization import certificate_to_pem
-from core.certificates.validation import is_valid_subject_id, normalize_fingerprint
+from core.certificates.validation import (
+    is_valid_subject_id,
+    normalize_fingerprint,
+    validate_enrollment_table,
+)
 from core.crypto.hashing import public_key_fingerprint
 from core.networking.exceptions import NetworkError
 from core.networking.server import Server
@@ -139,6 +144,10 @@ class CAService:
         with self._lock:
             if subject_id in self._enrolled:
                 raise CAServiceError(f"{subject_id} is already enrolled. Remove it first.")
+            try:  # the same policy as the CA itself and the settings file
+                validate_enrollment_table({**self._enrolled, subject_id: normalized})
+            except EnrollmentTableError as error:
+                raise CAServiceError(f"Cannot enroll: {error}.") from None
             self._enrolled[subject_id] = normalized
         self._emit(CAEvent(f"Enrollment approved for {subject_id}", "success"))
 
@@ -173,7 +182,7 @@ class CAService:
             authority = CertificateAuthority(enrolled, settings.client_validity_days)
             server = create_server(settings, authority, self._observe)
             server.start()
-        except (NetworkError, OSError, ValueError) as error:
+        except (NetworkError, CertificateError, OSError, ValueError) as error:
             self._state = CAState.ERROR
             self.last_error = str(error) or "The server could not be started."
             self._emit(CAEvent(f"Error: {self.last_error}", "error"))

@@ -178,3 +178,19 @@ def test_closing_the_window_stops_the_server(window, wait_for, free_port):
     with pytest.raises(NetworkError):
         Connection.connect(LOOPBACK_HOST, port, timeout=1.0)
     assert not window._tasks.busy
+
+
+def test_one_key_cannot_stand_for_two_identities(window):
+    enroll(window, "client-a", FINGERPRINT)
+
+    enroll(window, "client-b", FINGERPRINT)
+
+    assert "same public key fingerprint as client-a" in window.enroll_notice.text()
+    assert window.enrolled_table.rowCount() == 1
+
+
+def test_the_zero_placeholder_cannot_be_enrolled(window):
+    enroll(window, "client-a", "0" * 64)
+
+    assert "all-zero placeholder" in window.enroll_notice.text()
+    assert window.enrolled_table.rowCount() == 0

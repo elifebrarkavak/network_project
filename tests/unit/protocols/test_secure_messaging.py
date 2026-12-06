@@ -564,7 +564,49 @@ def test_a_session_ends_after_the_message_limit(ready, monkeypatch):
     ready.a.send_text("two")
     ready.a.send_text("three")
 
-    with pytest.raises(SecureMessagingError, match="limit"):
+    with pytest.raises(SecureMessagingError, match="limit") as error:
         ready.a.send_text("four")
 
-    assert ready.a.state is ChannelState.FAILED
+    assert error.value.kind == "closed"  # an orderly end, not a failure
+    assert ready.a.state is ChannelState.CLOSED
+    assert [ready.b.receive_next().text for _ in range(3)] == ["one", "two", "three"]
+    assert ready.b.receive_next() == Ended("the peer closed the session", "closed")  # B was told
+
+
+def test_the_reader_of_the_sender_reports_the_real_reason_for_the_end(ready, monkeypatch):
+    monkeypatch.setattr(secure_messaging, "MAX_MESSAGES_PER_DIRECTION", 1)
+    events = []
+    reader = threading.Thread(target=lambda: ready.a.run(events.append))
+    reader.start()
+    ready.a.send_text("only one")
+
+    with pytest.raises(SecureMessagingError, match="limit"):
+        ready.a.send_text("one too many")
+    reader.join(5)
+
+    assert events == [Ended(secure_messaging.LIMIT_REACHED_TEXT, "closed")]
+
+
+def test_a_peer_that_ignores_its_own_limit_is_rejected(ready, monkeypatch):
+    monkeypatch.setattr(secure_messaging, "MAX_MESSAGES_PER_DIRECTION", 2)
+    send_raw(ready.conn_b, SECURE_MESSAGE, 1, valid_from_b(ready, sequence=1))
+    assert ready.a.receive_next().sequence == 1
+    send_raw(ready.conn_b, SECURE_MESSAGE, 2, valid_from_b(ready, sequence=2))  # over the limit
+
+    with pytest.raises(SecureMessagingError, match="limit") as error:
+        ready.a.receive_next()
+
+    assert_rejected(ready, ready.a, error)
+
+
+def test_the_channel_does_not_show_its_keys_in_its_repr_or_in_errors(ready):
+    texts = [repr(ready.a), repr(ready.b), repr(ready.keys(True)), repr(ready.keys(False))]
+    with pytest.raises(SecureMessagingError) as error:
+        send_raw(ready.conn_b, SECURE_MESSAGE, 9, valid_from_b(ready))
+        ready.a.receive_next()
+    texts.append(str(error.value))
+
+    for key in (ready.ks, ready.km, ready.key_ab, ready.key_ba, ready.context):
+        for text in texts:
+            assert repr(key) not in text and key.hex() not in text
+            assert base64.b64encode(key).decode() not in text

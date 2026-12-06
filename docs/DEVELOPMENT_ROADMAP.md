@@ -16,7 +16,7 @@ Status values: `PLANNED`, `IN_PROGRESS`, `READY_FOR_MANUAL_VERIFICATION`, `COMPL
 | 7 | Session Key Establishment Protocol | COMPLETED |
 | 8 | Graphical User Interface | COMPLETED |
 | 9 | Encrypted Messaging — Optional Extension | COMPLETED |
-| 10 | Security and Negative Testing | PLANNED |
+| 10 | Security and Negative Testing | COMPLETED |
 | 11 | Three-Computer Integration and Live Testing | PLANNED |
 | 12 | Documentation, Presentation and Submission | PLANNED |
 
@@ -282,7 +282,7 @@ unreadable (moved to Stage 11 by the owner).
 
 ## Stage 10: Security and Negative Testing
 
-**Status:** PLANNED
+**Status:** COMPLETED
 
 **Objective:** Attack the finished system on purpose and fix what is found.
 
@@ -293,7 +293,7 @@ unreadable (moved to Stage 11 by the owner).
 
 **Dependencies:** Stages 5 to 8.
 
-**Expected deliverables:** A set of negative tests and a short security test report in `docs/`.
+**Expected deliverables:** A set of negative tests. The findings are reported in the chat (no new document).
 
 **Acceptance criteria:**
 - Every attack in the list is rejected and the program keeps running.
