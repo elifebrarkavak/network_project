@@ -174,21 +174,15 @@ could ask for a certificate with the name of another client, or with someone els
 
 ### OQ-07: The function f(N) in Protocol 3
 
-**Status:** OPEN
+**Status:** DECIDED
+
+**Decision (team, Stage 7, approved by the owner):** f(N) = SHA-256(N), a 32-byte digest. The PDF does not define f, so this is a
+team decision and has not been confirmed by the instructor. f(N) is only sent inside AES-GCM messages.
 
 **Source:** p.3, Protocol 3; F-09.
 
 **Problem:** f is not defined. It must be computed the same way by both sides and the result must not
 simply equal N.
-
-**Options**
-
-1. f(N) = N + 1, computed on the nonce as a 128-bit integer. Easy to present.
-2. f(N) = SHA-256 of a fixed label followed by N. One-way and still short.
-
-**Suggestion:** Option 2. Both are acceptable because f(N) is sent inside an encrypted message.
-
-**Decides:** Team. Must be decided before Stage 7.
 
 ### OQ-08: Key transport or key agreement
 

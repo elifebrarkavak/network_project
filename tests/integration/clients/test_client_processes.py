@@ -149,6 +149,21 @@ def test_the_manual_enrollment_flow_with_the_real_programs(tmp_path, project_roo
         client_b.read_until("Master key signature verified")
         client_b.read_until("Master key accepted")
 
+        # 9. The Session Key protocol follows on the same connection. B accepts Ks only after
+        # the confirmation of A. A can only say that it sent the confirmation.
+        for line in (
+            "Session key exchange started",
+            "Master key possession verified",
+            "Session key received",
+            "Session key confirmation sent",
+        ):
+            assert line in exchange_a
+        assert "Session key accepted" not in exchange_a
+        client_b.read_until("Session key exchange started")
+        client_b.read_until("Session key sent")
+        client_b.read_until("Session key confirmation verified")
+        client_b.read_until("Session key accepted")
+
         # Each client verified the certificate that holds the key of the other client.
         assert (
             f"public key fingerprint: {fingerprint_b}"

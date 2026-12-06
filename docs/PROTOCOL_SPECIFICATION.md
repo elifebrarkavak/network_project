@@ -1,6 +1,6 @@
 # Protocol Specification
 
-No protocol is implemented yet. This document describes the three protocols of the instructor's PDF.
+This document describes the three protocols of the instructor's PDF and how they are implemented.
 
 How to read it:
 
@@ -209,14 +209,19 @@ sequenceDiagram
 A and B share a fresh Ks and both know that the other holds it. The PDF text says the clients derive the
 key "together", but the figure shows that B chooses Ks (OQ-08).
 
-### 4.2 Part B: proposed implementation (not approved)
+### 4.2 Part B: implementation (Stage 7, working design, not approved by the instructor)
 
-| Original element | Proposed |
+| Original element | Implementation |
 |---|---|
-| E(Km, M) and E(Ks, M) | AES-256-GCM with a fresh random 96-bit nonce per message. Wire format: nonce, ciphertext, tag. The associated data names the protocol, the message number and the identities. |
-| Fields joined by ‖ | An unambiguous encoding (JSON fields or length prefixes) so that the boundaries between ID<sub>A</sub>, ID<sub>B</sub> and the nonces cannot be confused |
-| f | Not decided (OQ-07) |
-| Ks | 256 random bits from the `secrets` module |
+| Messages | `SESSION_KEY_REQUEST`, `SESSION_KEY_RESPONSE`, `SESSION_KEY_CONFIRMATION`, on the connection of Protocols 1 and 2. Three messages, no fourth. |
+| (1) ID<sub>A</sub> ‖ N<sub>1</sub> | JSON fields `initiator_id` and `nonce` (Base64), in clear text as in the PDF. B checks the identity, the size of N<sub>1</sub> and ties the request to the Master Key handshake of this connection. |
+| E(Km, M) and E(Ks, M) | AES-256-GCM, fresh random 96-bit nonce per message, wire format nonce ‖ ciphertext ‖ tag, Base64 in `ciphertext`. |
+| Fields joined by ‖ in (2) | Length-prefixed fields (`encoding.py`): Ks, ID<sub>A</sub>, ID<sub>B</sub>, f(N<sub>1</sub>), N<sub>2</sub>. |
+| Associated data | Protocol identifier `NETSEC-SESSION-KEY`, version, message (`message-2` or `message-3`), direction, ID<sub>A</sub>, ID<sub>B</sub>, the digest of the Master Key handshake (identities, key fingerprints and nonces, not Km) and the nonces both sides know: N<sub>1</sub> for message 2 (A does not know N<sub>2</sub> yet), N<sub>1</sub> and N<sub>2</sub> for message 3. |
+| f | f(N) = SHA-256(N), 32 bytes (OQ-07). |
+| N<sub>1</sub>, N<sub>2</sub>, Ks | New 32 random bytes each from the `secrets` module. Ks is chosen by B, is independent of Km and is rejected by A if it equals Km. The nonces of Protocol 2 are not reused. |
+
+**States.** A: READY, REQUEST_SENT, KEY_RECEIVED (message 2 verified: B holds Km), CONFIRMATION_SENT. B: READY, KEY_SENT, KEY_ACCEPTED (message 3 verified: A holds Ks). The protocol starts only from a finished Master Key handshake (A: KEY_SENT, B: KEY_ACCEPTED) of the same connection. Any error gives FAILED, drops the values and closes the connection. CONFIRMATION_SENT does not prove that B accepted Ks. The keys of one connection are kept together in one `EstablishedKeys` object.
 
 ## 5. RSA size analysis
 
@@ -271,4 +276,4 @@ flowchart LR
 | K<sub>s</sub> in message 4 | Read as Km (used in Stage 6) | Not approved | OQ-01 |
 | ID<sub>B</sub> in message 2 | Added to the encrypted content | Not approved | OQ-03 |
 | Simplified X.509 | JSON structure with canonical bytes | Not approved | OQ-04 |
-| f | Not chosen | Open | OQ-07 |
+| f | SHA-256(N) (implemented, Stage 7) | Not approved | OQ-07 |

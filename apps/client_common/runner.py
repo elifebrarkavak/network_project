@@ -19,6 +19,7 @@ from core.crypto.hashing import public_key_fingerprint
 from core.networking.exceptions import NetworkError
 from core.protocols.exceptions import ProtocolError
 from core.protocols.master_key_exchange import MasterKeyResult
+from core.protocols.session_key_exchange import EstablishedKeys
 
 EXIT_OK = 0
 EXIT_ERROR = 1
@@ -54,6 +55,12 @@ def _report_exchange(result: x509.Certificate | Exception) -> None:
 
 def _report_master_key(result: MasterKeyResult | Exception) -> None:
     """Success is reported by the progress lines. The key itself is never shown."""
+    if isinstance(result, Exception):
+        _say(f"Protocol failed: {result}", error=True)
+
+
+def _report_session_key(result: EstablishedKeys | Exception) -> None:
+    """Success is reported by the progress lines. The keys themselves are never shown."""
     if isinstance(result, Exception):
         _say(f"Protocol failed: {result}", error=True)
 
@@ -120,13 +127,15 @@ def run_client(
                 client,
                 config_path,
                 ask,
-                f"Start Client B, then press Enter to exchange certificates and the master key "
+                f"Start Client B, then press Enter to exchange certificates and keys "
                 f"with {settings.expected_peer_id}.",
                 lambda: client.establish_with_peer(_report_exchange, _say),
             )
             return EXIT_OK
 
-        server = client.start_responder(_report_exchange, _report_master_key, _say)
+        server = client.start_responder(
+            _report_exchange, _report_master_key, _say, _report_session_key
+        )
         host, port = server.address
         _say(f"Waiting for {settings.expected_peer_id} on {host}:{port}. Press Ctrl+C to stop.")
         stop_event = stop_event or threading.Event()

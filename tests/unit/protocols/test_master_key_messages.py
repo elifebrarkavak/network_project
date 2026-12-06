@@ -242,7 +242,7 @@ def test_the_signed_master_key_does_not_fit_into_one_oaep_block(client_b_key):
 
 
 def test_the_result_does_not_show_the_key_when_it_is_printed():
-    result = MasterKeyResult(b"\x01" * 32, HandshakeState.KEY_ACCEPTED)
+    result = MasterKeyResult(b"\x01" * 32, HandshakeState.KEY_ACCEPTED, b"\x02" * 32)
 
     assert "master_key" not in repr(result)
     assert "KEY_ACCEPTED" in repr(result)

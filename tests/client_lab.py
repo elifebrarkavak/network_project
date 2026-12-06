@@ -1,12 +1,19 @@
 """CA, Client A and Client B for loopback tests, set up like the manual flow."""
 
+import base64
 import dataclasses
 import threading
+
+import pytest
 
 from apps.client_common.service import Client
 from apps.client_common.settings import ROLE_A, ROLE_B, ClientSettings
 from core.certificates.serialization import certificate_to_pem
 from core.crypto.hashing import public_key_fingerprint
+from core.networking.connection import Connection
+from core.networking.exceptions import NetworkError
+from core.protocols.certificate_exchange import initiate_exchange
+from core.protocols.master_key_exchange import initiate_master_key_exchange
 
 WAIT_SECONDS = 5.0
 
@@ -59,8 +66,69 @@ class Lab:
         self.a.obtain_certificate()
         self.b.obtain_certificate()
 
-    def start_responder(self, results=None, key_results=None, progress=None):
-        server = self.b.start_responder(results, key_results, progress)
+    def start_responder(self, results=None, key_results=None, progress=None, session_results=None):
+        server = self.b.start_responder(results, key_results, progress, session_results)
         self.responders.append(server)
         self.configure(self.a, responder_port=server.address[1])
         return server
+
+
+class RecordingConnection(Connection):
+    """A connection that remembers every message it sent and received."""
+
+    def __init__(self, sock, timeout):
+        super().__init__(sock, timeout)
+        self.sent = []
+        self.received = []
+
+    def send_message(self, message_type, payload=None):
+        self.sent.append((message_type, payload))
+        super().send_message(message_type, payload)
+
+    def receive_message(self):
+        message = super().receive_message()
+        self.received.append((message.type, message.payload))
+        return message
+
+
+def dial(lab):
+    settings = lab.a.settings
+    return RecordingConnection.connect(
+        settings.responder_host, settings.responder_port, settings.timeout_seconds
+    )
+
+
+def exchange_certificates(lab, connection):
+    return initiate_exchange(connection, lab.a.certificate, lab.a.ca_certificate, "client-b")
+
+
+def run_master_key_exchange(lab, connection, peer_certificate):
+    return initiate_master_key_exchange(
+        connection,
+        lab.a._private_key,
+        lab.a.certificate,
+        peer_certificate,
+        lab.a.ca_certificate,
+        "client-a",
+        "client-b",
+    )
+
+
+def types(messages):
+    return [message_type for message_type, _ in messages]
+
+
+def tampered(payload):
+    data = bytearray(base64.b64decode(payload["ciphertext"]))
+    data[20] ^= 1
+    return {**payload, "ciphertext": base64.b64encode(bytes(data)).decode()}
+
+
+def next_result(results):
+    return results.get(timeout=WAIT_SECONDS)
+
+
+def assert_closed_by_the_other_side(connection):
+    with pytest.raises(NetworkError):
+        connection.receive_message()
+    assert connection.closed

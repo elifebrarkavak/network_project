@@ -7,3 +7,7 @@ class MasterKeyExchangeError(ProtocolError):
 
     The text is for the local operator. It is never sent to the other client.
     """
+
+
+class SessionKeyExchangeError(ProtocolError):
+    """A message or a state of the Session Key protocol is not acceptable. Text for the operator."""

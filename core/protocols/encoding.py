@@ -18,3 +18,23 @@ def encode_fields(*fields: bytes) -> bytes:
             raise InvalidInputError("a field must be bytes of at most 65535 bytes")
         encoded += len(field).to_bytes(FIELD_LENGTH_BYTES, "big") + field
     return bytes(encoded)
+
+
+def decode_fields(data: bytes, count: int) -> list[bytes]:
+    """Inverse of encode_fields for exactly `count` fields. Missing or extra bytes are an error."""
+    if not isinstance(data, bytes):
+        raise InvalidInputError("data must be bytes")
+    fields: list[bytes] = []
+    offset = 0
+    for _ in range(count):
+        start = offset + FIELD_LENGTH_BYTES
+        if start > len(data):
+            raise InvalidInputError("the encoded fields are truncated")
+        end = start + int.from_bytes(data[offset:start], "big")
+        if end > len(data):
+            raise InvalidInputError("the encoded fields are truncated")
+        fields.append(data[start:end])
+        offset = end
+    if offset != len(data):
+        raise InvalidInputError("the encoded fields have extra bytes")
+    return fields

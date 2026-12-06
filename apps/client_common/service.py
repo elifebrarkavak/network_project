@@ -23,6 +23,11 @@ from core.protocols.master_key_exchange import (
     initiate_master_key_exchange,
     respond_to_master_key_exchange,
 )
+from core.protocols.session_key_exchange import (
+    EstablishedKeys,
+    initiate_session_key_exchange,
+    respond_to_session_key_exchange,
+)
 
 RESPONDER_MAX_CONNECTIONS = 2
 PROTOCOL_FAILURES = (ProtocolError, CertificateError, CryptoError, NetworkError)
@@ -32,10 +37,11 @@ class Client:
     """The part of Client A and Client B that is the same: key pair, certificate and protocols.
 
     The private key is created here and only ever held in memory. After a successful exchange
-    `peer_certificate` holds the verified certificate of the other client. `master_key` is the Km
-    of the latest handshake that finished on this side (A: sent, B: accepted). It is cleared when
-    a new handshake starts, so a failed handshake never leaves an older key behind. When several
-    connections run at once, the result handed to `on_master_key` belongs to its own connection.
+    `peer_certificate` holds the verified certificate of the other client. `master_key` and
+    `session_key` come from ONE object, the `EstablishedKeys` of the latest connection that got
+    its keys, so they never mix two connections. They are cleared when a new handshake starts
+    and when the session key protocol of their connection fails. When several connections run at
+    once, the results handed to the callbacks belong to their own connections.
     """
 
     def __init__(self, settings: ClientSettings) -> None:
@@ -44,7 +50,17 @@ class Client:
         self.ca_certificate: x509.Certificate | None = None
         self.certificate: x509.Certificate | None = None
         self.peer_certificate: x509.Certificate | None = None
-        self.master_key: bytes | None = None
+        self._keys: EstablishedKeys | None = None
+
+    @property
+    def master_key(self) -> bytes | None:
+        keys = self._keys
+        return None if keys is None else keys.master_key.master_key
+
+    @property
+    def session_key(self) -> bytes | None:
+        keys = self._keys
+        return None if keys is None or keys.session_key is None else keys.session_key.session_key
 
     @property
     def fingerprint(self) -> str:
@@ -91,56 +107,73 @@ class Client:
         self,
         on_exchange: Callable[[x509.Certificate], None] | None = None,
         progress: ProgressCallback | None = None,
-    ) -> MasterKeyResult:
-        """Client A: certificate exchange, then the Master Key protocol on the same connection.
+    ) -> EstablishedKeys:
+        """Client A: certificate exchange, Master Key and Session Key protocols, one connection.
 
-        The connection is closed afterwards (Stage 6 ends here). Nothing is accepted before the
-        certificate of B is verified.
+        The connection is closed afterwards. Each protocol starts only after the one before it
+        has finished successfully.
         """
         self._require_certificate()
-        self.peer_certificate = self.master_key = None
-        settings = self.settings
+        self.peer_certificate = self._keys = None
         with Connection.connect(
-            settings.responder_host, settings.responder_port, settings.timeout_seconds
+            self.settings.responder_host,
+            self.settings.responder_port,
+            self.settings.timeout_seconds,
         ) as connection:
-            peer_certificate = initiate_exchange(
-                connection, self.certificate, self.ca_certificate, settings.expected_peer_id
-            )
-            self.peer_certificate = peer_certificate
-            if on_exchange is not None:
-                on_exchange(peer_certificate)
-            result = initiate_master_key_exchange(
-                connection,
-                self._private_key,
-                self.certificate,
-                peer_certificate,
-                self.ca_certificate,
-                settings.subject_id,
-                settings.expected_peer_id,
-                progress,
-            )
-        self.master_key = result.master_key
-        return result
+            keys = self._initiate_protocols(connection, on_exchange, progress)
+        self._keys = keys
+        return keys
+
+    def _initiate_protocols(
+        self,
+        connection: Connection,
+        on_exchange: Callable[[x509.Certificate], None] | None,
+        progress: ProgressCallback | None,
+    ) -> EstablishedKeys:
+        """Protocols 1, 2 and 3 on an open connection. On success it stays open for the caller."""
+        settings = self.settings
+        peer_certificate = initiate_exchange(
+            connection, self.certificate, self.ca_certificate, settings.expected_peer_id
+        )
+        self.peer_certificate = peer_certificate
+        if on_exchange is not None:
+            on_exchange(peer_certificate)
+        master_key = initiate_master_key_exchange(
+            connection,
+            self._private_key,
+            self.certificate,
+            peer_certificate,
+            self.ca_certificate,
+            settings.subject_id,
+            settings.expected_peer_id,
+            progress,
+        )
+        session_key = initiate_session_key_exchange(
+            connection, master_key, settings.subject_id, settings.expected_peer_id, progress
+        )
+        return EstablishedKeys(master_key, session_key)
 
     def start_responder(
         self,
         on_exchange: Callable[[x509.Certificate | Exception], None] | None = None,
         on_master_key: Callable[[MasterKeyResult | Exception], None] | None = None,
         progress: ProgressCallback | None = None,
+        on_session_key: Callable[[EstablishedKeys | Exception], None] | None = None,
     ) -> Server:
         """Client B: listen for Client A.
 
         `on_exchange` gets the verified certificate or the error of the certificate exchange.
         Only after a verified certificate the Master Key protocol follows on the same connection,
-        and `on_master_key` gets its result or its error. The Server closes a connection when its
-        handler returns.
+        and `on_master_key` gets its result or its error. Only after an accepted Master Key the
+        Session Key protocol follows, and `on_session_key` gets the `EstablishedKeys` of this
+        connection or the error. The Server closes a connection when its handler returns.
         """
         self._require_certificate()
         settings = self.settings
         certificate, ca_certificate = self.certificate, self.ca_certificate
 
         def handle(connection: Connection) -> None:
-            self.master_key = None  # a new handshake never keeps the key of an older one
+            self._keys = None  # a new handshake never keeps the keys of an older one
             try:
                 peer_certificate = respond_to_exchange(
                     connection, certificate, ca_certificate, settings.expected_peer_id
@@ -153,7 +186,7 @@ class Client:
             if on_exchange is not None:
                 on_exchange(peer_certificate)
             try:
-                result = respond_to_master_key_exchange(
+                master_key = respond_to_master_key_exchange(
                     connection,
                     self._private_key,
                     certificate,
@@ -167,9 +200,26 @@ class Client:
                 if on_master_key is not None:
                     on_master_key(error)
                 return
-            self.master_key = result.master_key
+            keys = self._keys = EstablishedKeys(master_key)
             if on_master_key is not None:
-                on_master_key(result)
+                on_master_key(master_key)
+            try:
+                session_key = respond_to_session_key_exchange(
+                    connection,
+                    master_key,
+                    settings.subject_id,
+                    settings.expected_peer_id,
+                    progress,
+                )
+            except PROTOCOL_FAILURES as error:
+                if self._keys is keys:  # the keys of another connection are not touched
+                    self._keys = None
+                if on_session_key is not None:
+                    on_session_key(error)
+                return
+            keys = self._keys = EstablishedKeys(master_key, session_key)
+            if on_session_key is not None:
+                on_session_key(keys)
 
         server = Server(
             settings.responder_host,

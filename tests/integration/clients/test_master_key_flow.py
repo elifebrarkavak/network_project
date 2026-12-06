@@ -9,16 +9,24 @@ import queue
 import threading
 
 import pytest
-from client_lab import WAIT_SECONDS, Lab
+from client_lab import (
+    WAIT_SECONDS,
+    Lab,
+    assert_closed_by_the_other_side,
+    dial,
+    exchange_certificates,
+    next_result,
+    run_master_key_exchange,
+    tampered,
+    types,
+)
 
 from core.certificates.exceptions import CertificateVerificationError
 from core.crypto.randomness import generate_nonce
 from core.crypto.rsa import rsa_encrypt
-from core.networking.connection import Connection
 from core.networking.exceptions import ConnectionClosedError, NetworkError, NetworkTimeoutError
 from core.protocols.certificate_exchange import (
     CERTIFICATE_EXCHANGE,
-    initiate_exchange,
     respond_to_exchange,
 )
 from core.protocols.exceptions import MasterKeyExchangeError
@@ -30,29 +38,10 @@ from core.protocols.master_key_exchange import (
     HandshakeState,
     MasterKeyInitiator,
     MasterKeyResult,
-    initiate_master_key_exchange,
 )
 
 SHORT_TIMEOUT_SECONDS = 0.3
 GARBAGE_MESSAGE_4 = {"wrapped_key": "AAAA", "ciphertext": "AAAA"}
-
-
-class RecordingConnection(Connection):
-    """A connection that remembers every message it sent and received."""
-
-    def __init__(self, sock, timeout):
-        super().__init__(sock, timeout)
-        self.sent = []
-        self.received = []
-
-    def send_message(self, message_type, payload=None):
-        self.sent.append((message_type, payload))
-        super().send_message(message_type, payload)
-
-    def receive_message(self):
-        message = super().receive_message()
-        self.received.append((message.type, message.payload))
-        return message
 
 
 @pytest.fixture
@@ -62,29 +51,6 @@ def lab(tmp_path, start_ca):
     yield lab
     for responder in lab.responders:
         responder.shutdown()
-
-
-def dial(lab):
-    settings = lab.a.settings
-    return RecordingConnection.connect(
-        settings.responder_host, settings.responder_port, settings.timeout_seconds
-    )
-
-
-def exchange_certificates(lab, connection):
-    return initiate_exchange(connection, lab.a.certificate, lab.a.ca_certificate, "client-b")
-
-
-def run_master_key_exchange(lab, connection, peer_certificate):
-    return initiate_master_key_exchange(
-        connection,
-        lab.a._private_key,
-        lab.a.certificate,
-        peer_certificate,
-        lab.a.ca_certificate,
-        "client-a",
-        "client-b",
-    )
 
 
 def raw_initiator(lab, connection):
@@ -106,30 +72,10 @@ def send_through_message_3(connection, session):
     connection.send_message(MASTER_KEY_MESSAGE_3, message_3)
 
 
-def types(messages):
-    return [message_type for message_type, _ in messages]
-
-
-def tampered(payload):
-    data = bytearray(base64.b64decode(payload["ciphertext"]))
-    data[20] ^= 1
-    return {**payload, "ciphertext": base64.b64encode(bytes(data)).decode()}
-
-
 def start_responder_with_queues(lab, **options):
-    exchanges, keys = queue.Queue(), queue.Queue()
-    lab.start_responder(exchanges.put, keys.put, **options)
+    exchanges, keys, lab.sessions = queue.Queue(), queue.Queue(), queue.Queue()
+    lab.start_responder(exchanges.put, keys.put, session_results=lab.sessions.put, **options)
     return exchanges, keys
-
-
-def next_result(results):
-    return results.get(timeout=WAIT_SECONDS)
-
-
-def assert_closed_by_the_other_side(connection):
-    with pytest.raises(NetworkError):
-        connection.receive_message()
-    assert connection.closed
 
 
 # --- the whole flow -----------------------------------------------------------------------------
@@ -140,7 +86,7 @@ def test_both_clients_get_the_same_master_key_after_the_certificate_exchange(lab
     exchanges, keys = queue.Queue(), queue.Queue()
     lab.start_responder(exchanges.put, keys.put, progress_b.append)
 
-    result_a = lab.a.establish_with_peer(exchanges.put, progress_a.append)
+    result_a = lab.a.establish_with_peer(exchanges.put, progress_a.append).master_key
     result_b = next_result(keys)
 
     assert isinstance(result_a, MasterKeyResult) and isinstance(result_b, MasterKeyResult)
@@ -149,12 +95,12 @@ def test_both_clients_get_the_same_master_key_after_the_certificate_exchange(lab
     assert len(result_a.master_key) == 32
     assert result_a.master_key == result_b.master_key
     assert lab.a.master_key == lab.b.master_key == result_a.master_key
-    assert progress_a == [
+    assert progress_a[:3] == [
         "Master key exchange started",
         "Nonce challenge verified",
         "Master key sent",
     ]
-    assert progress_b == [
+    assert progress_b[:4] == [
         "Master key exchange started",
         "Nonce challenge verified",
         "Master key signature verified",
@@ -189,6 +135,7 @@ def test_a_new_handshake_uses_new_nonces_and_a_new_master_key(lab):
     second = lab.a.establish_with_peer()
     second_of_b = next_result(keys)
 
+    first, second = first.master_key, second.master_key
     assert (first.master_key, second.master_key) == (first_of_b.master_key, second_of_b.master_key)
     assert first.master_key != second.master_key
 
@@ -375,8 +322,9 @@ def test_the_initiator_does_not_start_the_protocol_when_the_certificate_is_rejec
 
 def test_a_failed_new_session_neither_keeps_nor_uses_the_old_key(lab):
     _, keys = start_responder_with_queues(lab)
-    first = lab.a.establish_with_peer()
+    first = lab.a.establish_with_peer().master_key
     assert next_result(keys).master_key == first.master_key
+    assert next_result(lab.sessions).session_key is not None  # the first session is complete
     assert lab.b.master_key == first.master_key
 
     with dial(lab) as connection:  # a new session that fails on the responder

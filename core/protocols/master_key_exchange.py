@@ -37,7 +37,7 @@ from core.crypto.constants import (
     SYMMETRIC_KEY_SIZE_BYTES,
 )
 from core.crypto.exceptions import CryptoError
-from core.crypto.hashing import constant_time_equal, public_key_fingerprint
+from core.crypto.hashing import constant_time_equal, public_key_fingerprint, sha256_digest
 from core.crypto.randomness import generate_nonce, generate_symmetric_key
 from core.crypto.rsa import get_public_key, rsa_decrypt, rsa_encrypt
 from core.crypto.signatures import sign_message, verify_signature
@@ -56,6 +56,7 @@ PROTOCOL_IDENTIFIER = b"NETSEC-MASTER-KEY"
 PROTOCOL_VERSION = 1
 SIGNATURE_PURPOSE = b"master-key-signature"
 AAD_PURPOSE = b"message-4-aad"
+CONTEXT_PURPOSE = b"handshake-context"
 
 CIPHERTEXT_FIELD = "ciphertext"
 WRAPPED_KEY_FIELD = "wrapped_key"
@@ -82,10 +83,16 @@ class HandshakeState(enum.Enum):
 
 @dataclass(frozen=True)
 class MasterKeyResult:
-    """The outcome of one handshake. `state` is KEY_SENT for A and KEY_ACCEPTED for B."""
+    """The outcome of one handshake. `state` is KEY_SENT for A and KEY_ACCEPTED for B.
+
+    `handshake_context` is a SHA-256 digest of the identities, the key fingerprints and the nonces
+    of this handshake (not of Km). Later protocols bind their messages to it, so that they can only
+    be used on top of this handshake.
+    """
 
     master_key: bytes = field(repr=False)
     state: HandshakeState
+    handshake_context: bytes = field(repr=False)
 
 
 def _decode_fields(payload: Payload, names: tuple[str, ...]) -> list[bytes]:
@@ -130,6 +137,7 @@ class _Handshake:
         self._n1: bytes | None = None
         self._n2: bytes | None = None
         self._master_key: bytes | None = None
+        self._handshake_context: bytes | None = None
 
     @property
     def state(self) -> HandshakeState:
@@ -142,10 +150,15 @@ class _Handshake:
             return self._master_key
         return None
 
+    @property
+    def handshake_context(self) -> bytes | None:
+        """The digest that identifies this finished handshake (see MasterKeyResult)."""
+        return self._handshake_context if self.master_key is not None else None
+
     def abort(self) -> None:
         """End the handshake and drop its nonces and key."""
         self._state = HandshakeState.FAILED
-        self._n1 = self._n2 = self._master_key = None
+        self._n1 = self._n2 = self._master_key = self._handshake_context = None
 
     def _fail(self, reason: str) -> MasterKeyExchangeError:
         self.abort()
@@ -191,6 +204,13 @@ class _Handshake:
 
     def _signed_data(self, master_key: bytes) -> bytes:
         return encode_fields(*self._bound_fields(SIGNATURE_PURPOSE), master_key)
+
+    def _finish(self, master_key: bytes, state: HandshakeState) -> None:
+        """Keep Km and the context digest, drop the nonces."""
+        self._handshake_context = sha256_digest(encode_fields(*self._bound_fields(CONTEXT_PURPOSE)))
+        self._n1 = self._n2 = None
+        self._master_key = master_key
+        self._state = state
 
 
 class MasterKeyInitiator(_Handshake):
@@ -239,9 +259,7 @@ class MasterKeyInitiator(_Handshake):
                 WRAPPED_KEY_FIELD: b64_encode(rsa_encrypt(self._peer_public_key, transport_key)),
                 CIPHERTEXT_FIELD: b64_encode(ciphertext),
             }
-        self._n1 = self._n2 = None
-        self._master_key = master_key
-        self._state = HandshakeState.KEY_SENT
+        self._finish(master_key, HandshakeState.KEY_SENT)
         return payload
 
 
@@ -293,9 +311,7 @@ class MasterKeyResponder(_Handshake):
                 self._peer_public_key, self._signed_data(master_key), signature
             ):
                 raise self._fail("the signature of the master key is not valid")
-        self._n1 = self._n2 = None
-        self._master_key = master_key
-        self._state = HandshakeState.KEY_ACCEPTED
+        self._finish(master_key, HandshakeState.KEY_ACCEPTED)
 
 
 def _report(progress: ProgressCallback | None, text: str) -> None:
@@ -336,7 +352,7 @@ def initiate_master_key_exchange(
         connection.send_message(MASTER_KEY_MESSAGE_3, message_3)
         connection.send_message(MASTER_KEY_MESSAGE_4, handshake.create_message_4())
         _report(progress, "Master key sent")
-        return MasterKeyResult(handshake.master_key, handshake.state)
+        return MasterKeyResult(handshake.master_key, handshake.state, handshake.handshake_context)
     except (ProtocolError, CertificateError, CryptoError, NetworkError):
         if handshake is not None:
             handshake.abort()
@@ -371,7 +387,7 @@ def respond_to_master_key_exchange(
         handshake.handle_message_4(_receive(connection, MASTER_KEY_MESSAGE_4))
         _report(progress, "Master key signature verified")
         _report(progress, "Master key accepted")
-        return MasterKeyResult(handshake.master_key, handshake.state)
+        return MasterKeyResult(handshake.master_key, handshake.state, handshake.handshake_context)
     except (ProtocolError, CertificateError, CryptoError, NetworkError):
         if handshake is not None:
             handshake.abort()

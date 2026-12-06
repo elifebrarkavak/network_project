@@ -14,6 +14,7 @@ from core.networking.connection import Connection
 from core.networking.constants import LOOPBACK_HOST
 from core.protocols.certificate_exchange import CERTIFICATE_EXCHANGE
 from core.protocols.master_key_exchange import HandshakeState
+from core.protocols.session_key_exchange import SessionKeyState
 
 WAIT_SECONDS = 5.0
 
@@ -53,10 +54,12 @@ class World:
         self.arguments = ["--config", str(config)]
         self.reports = queue.Queue()
         self.key_reports = queue.Queue()
+        self.session_reports = queue.Queue()
         self.listening = threading.Event()
 
         original_report = runner._report_exchange
         original_key_report = runner._report_master_key
+        original_session_report = runner._report_session_key
         original_start = Client.start_responder
 
         def report(result):
@@ -73,7 +76,13 @@ class World:
             self.key_reports.put(result)
 
         monkeypatch.setattr(runner, "_report_exchange", report)
+
+        def report_session(result):
+            original_session_report(result)
+            self.session_reports.put(result)
+
         monkeypatch.setattr(runner, "_report_master_key", report_key)
+        monkeypatch.setattr(runner, "_report_session_key", report_session)
         monkeypatch.setattr(Client, "start_responder", start_and_signal)
 
 
@@ -110,6 +119,7 @@ def test_both_clients_run_the_whole_flow_and_survive_a_bad_message(world, capsys
     code_a = run_client(ROLE_A, world.arguments, ask=ask_a)
     peer_of_b = world.reports.get(timeout=WAIT_SECONDS)
     key_of_b = world.key_reports.get(timeout=WAIT_SECONDS)
+    keys_of_b = world.session_reports.get(timeout=WAIT_SECONDS)
     stop_b.set()
     thread_b.join(WAIT_SECONDS)
 
@@ -127,11 +137,17 @@ def test_both_clients_run_the_whole_flow_and_survive_a_bad_message(world, capsys
     assert "Failed:" not in captured.err
     assert "Protocol failed" not in captured.err
     assert key_of_b.state is HandshakeState.KEY_ACCEPTED
+    assert keys_of_b.session_key.state is SessionKeyState.KEY_ACCEPTED
+    for line in ("Session key received", "Session key confirmation sent", "Session key accepted"):
+        assert captured.out.count(line) == 1
+    assert "Master key possession verified" in captured.out
     assert "Master key sent" in captured.out
     assert captured.out.count("Nonce challenge verified") == 2
     assert captured.out.count("Master key exchange started") == 2
     assert captured.out.count("Master key accepted") == 1
-    assert key_of_b.master_key.hex() not in captured.out + captured.err
+    shown = captured.out + captured.err
+    assert key_of_b.master_key.hex() not in shown
+    assert keys_of_b.session_key.session_key.hex() not in shown
 
 
 def test_client_b_stops_when_it_cannot_listen(world, capsys):

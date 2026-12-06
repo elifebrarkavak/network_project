@@ -13,7 +13,7 @@ Status values: `PLANNED`, `IN_PROGRESS`, `READY_FOR_MANUAL_VERIFICATION`, `COMPL
 | 4 | Certificate Authority | COMPLETED |
 | 5 | Certificate Exchange and Verification | COMPLETED |
 | 6 | Master Key Establishment Protocol | COMPLETED |
-| 7 | Session Key Establishment Protocol | PLANNED |
+| 7 | Session Key Establishment Protocol | COMPLETED |
 | 8 | Graphical User Interface | PLANNED |
 | 9 | Encrypted Messaging — Optional Extension | PLANNED |
 | 10 | Security and Negative Testing | PLANNED |
@@ -201,24 +201,28 @@ loopback tests of the CA server and of the real CA process.
 
 ## Stage 7: Session Key Establishment Protocol
 
-**Status:** PLANNED
+**Status:** COMPLETED
 
 **Objective:** Implement Protocol 3 and obtain Ks.
 
 **Scope:**
-- Protocol 3 for the initiator and the responder, using Km.
+- `core/protocols/session_key_exchange.py`: the three messages, the initiator and responder state machines, `SessionKeyResult` and `EstablishedKeys` (Km and Ks of one connection). `MasterKeyResult` also carries the digest of its handshake.
+- `apps/client_common`: certificate exchange, Master Key and Session Key protocols run in this order on one connection.
+- No GUI, no encrypted messaging, no key renewal.
 
-**Dependencies:** Stage 6. OQ-07 decided.
+**Dependencies:** Stage 6. OQ-07 decided (team decision, not confirmed by the instructor).
 
-**Expected deliverables:** The Protocol 3 state machines and tests.
+**Expected deliverables:** The Protocol 3 state machines, the client integration and tests.
 
 **Acceptance criteria:**
-- Both clients hold the same Ks.
-- A wrong f(N<sub>1</sub>), a wrong f(N<sub>2</sub>) or a wrong identity stops the run.
+- Both clients hold the same 32-byte Ks, which differs from Km. A ends in CONFIRMATION_SENT, B in KEY_ACCEPTED (separate states).
+- The protocol starts only from the finished Master Key handshake of the same connection.
+- A wrong Km, Ks, f(N<sub>1</sub>), f(N<sub>2</sub>), identity, tag, associated data, order, repeated or replayed message stops the run and closes the connection.
+- Km and Ks of different connections never mix.
 
-**Automated tests:** Full run, wrong Km, wrong nonce response, wrong identities, replay of message 2.
+**Automated tests:** State machines in memory, loopback runs (9 peer messages on one connection), wire-level misbehaviour, timeouts, concurrent connections, the real programs.
 
-**Manual verification:** Compare the Ks fingerprints on both clients.
+**Manual verification:** Run the CA and two clients in three terminals (see README). Keys are never printed: look for "Session key confirmation sent" (A) and "Session key accepted" (B).
 
 **Security considerations:** SEC-024, SEC-027, SEC-028.
 
