@@ -47,7 +47,7 @@ def test_the_window_opens_and_only_the_first_step_is_possible(windows, role):
         else [window.listen_button, window.stop_listen_button]
     )
     assert not any(button.isEnabled() for button in peer_buttons)
-    assert [window.stages.status_of(stage) for stage in Stage] == ["Pending"] * 6
+    assert [window.stages.status_of(stage) for stage in Stage] == ["Pending"] * len(Stage)
     assert window.fingerprint_edit.isReadOnly()
     assert window.fingerprint_edit.text() == ""
 
@@ -75,7 +75,7 @@ def test_the_key_is_made_once_and_replaced_only_after_a_confirmation(
 
     assert window.own_certificate_info.text_of("Subject ID") == "—"  # old certificate is gone
     assert not window._ca_trusted
-    assert [stage_status(window, s) for s in list(Stage)[1:]] == ["Pending"] * 5
+    assert [stage_status(window, s) for s in list(Stage)[1:]] == ["Pending"] * (len(Stage) - 1)
 
 
 def test_an_invalid_subject_id_does_not_create_a_key(windows):

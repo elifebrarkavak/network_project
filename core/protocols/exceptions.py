@@ -9,5 +9,16 @@ class MasterKeyExchangeError(ProtocolError):
     """
 
 
+class SecureMessagingError(ProtocolError):
+    """A secure message or the secure session is not acceptable. It never contains message text.
+
+    `kind` is "rejected" (an invalid, replayed or unauthentic message) or "lost" (the connection).
+    """
+
+    def __init__(self, reason: str, kind: str = "rejected") -> None:
+        super().__init__(reason)
+        self.kind = kind
+
+
 class SessionKeyExchangeError(ProtocolError):
     """A message or a state of the Session Key protocol is not acceptable. Text for the operator."""

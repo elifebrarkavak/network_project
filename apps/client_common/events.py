@@ -33,6 +33,7 @@ class Stage(enum.Enum):
     CERTIFICATE_EXCHANGE = "Certificate exchange"
     MASTER_KEY = "Master Key exchange"
     SESSION_KEY = "Session Key exchange"
+    SECURE_MESSAGING = "Secure messaging"
 
 
 class StageStatus(enum.Enum):
@@ -58,7 +59,12 @@ class Update:
     restart: bool = False
 
 
-CONNECTION_STAGES = (Stage.CERTIFICATE_EXCHANGE, Stage.MASTER_KEY, Stage.SESSION_KEY)
+CONNECTION_STAGES = (
+    Stage.CERTIFICATE_EXCHANGE,
+    Stage.MASTER_KEY,
+    Stage.SESSION_KEY,
+    Stage.SECURE_MESSAGING,
+)
 
 _CERTIFICATE_NUMBER = {
     ROLE_A: {SENT: 1, RECEIVED: 2},
@@ -179,6 +185,30 @@ _PROGRESS = {
         "Session key accepted",
     ),
 }
+
+
+_PROGRESS.update(
+    {
+        "Waiting for the secure session ready message": (
+            Stage.SECURE_MESSAGING,
+            StageStatus.IN_PROGRESS,
+            "Secure Messaging: Waiting for the ready message of the peer",
+            "Waiting for the ready message of the peer",
+        ),
+        "Secure session ready message verified": (
+            Stage.SECURE_MESSAGING,
+            StageStatus.COMPLETED,
+            "Secure Messaging: Ready message verified (the peer accepted the Session Key)",
+            "Ready message verified: the peer accepted the Session Key",
+        ),
+        "Secure session ready message sent": (
+            Stage.SECURE_MESSAGING,
+            StageStatus.COMPLETED,
+            "Secure Messaging: Ready message sent",
+            "Ready message sent",
+        ),
+    }
+)
 
 
 def progress_update(text: str) -> Update:

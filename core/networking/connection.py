@@ -1,4 +1,5 @@
 import contextlib
+import math
 import select
 import socket
 import threading
@@ -6,7 +7,7 @@ import time
 from typing import Self
 
 from core.networking.constants import DEFAULT_TIMEOUT_SECONDS, POLL_INTERVAL_SECONDS
-from core.networking.exceptions import NetworkError, NetworkTimeoutError
+from core.networking.exceptions import ConnectionClosedError, NetworkError, NetworkTimeoutError
 from core.networking.framing import receive_frame, send_frame
 from core.networking.messages import Message, decode_message, encode_message
 
@@ -55,14 +56,25 @@ class Connection:
                 self.close()
                 raise
 
-    def receive_message(self) -> Message:
+    def receive_message(self, *, idle: bool = False) -> Message:
+        """Receive one message. With `idle=True` the wait for the first byte has no deadline (a
+        quiet chat is not an error); the deadline then covers the frame as usual."""
         with self._receive_lock:
-            self._receive_deadline = time.monotonic() + self._timeout
             try:
+                if idle:
+                    self._wait_for_data()
+                self._receive_deadline = time.monotonic() + self._timeout
                 return decode_message(receive_frame(self))
             except NetworkError:
                 self.close()
                 raise
+
+    def _wait_for_data(self) -> None:
+        """Wait without a deadline until data or the end of the connection can be read."""
+        try:
+            self._wait_until_ready(math.inf, writable=False)
+        except OSError:
+            raise ConnectionClosedError("connection is closed") from None
 
     def recv(self, size: int) -> bytes:
         """Receive like socket.recv until the deadline of receive_message (used by framing)."""

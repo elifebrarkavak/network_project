@@ -202,3 +202,44 @@ def test_connect_errors_are_translated(monkeypatch):
     monkeypatch.setattr(socket, "create_connection", refused)
     with pytest.raises(NetworkError):
         Connection.connect("127.0.0.1", 1)
+
+
+def test_an_idle_receive_waits_without_a_deadline_but_the_frame_keeps_its_deadline():
+    left, right = socket.socketpair()
+    short, sender = Connection(left, DEADLINE_SECONDS), Connection(right, TIMEOUT_SECONDS)
+    received = []
+    reader = threading.Thread(target=lambda: received.append(short.receive_message(idle=True)))
+    reader.start()
+
+    time.sleep(DEADLINE_SECONDS * 2)  # longer than the timeout, and nothing is wrong
+    assert reader.is_alive() and not short.closed
+    sender.send_message("PING", {"n": 1})
+    reader.join(TIMEOUT_SECONDS)
+
+    assert received[0].payload == {"n": 1}
+    with pytest.raises(NetworkTimeoutError):  # without idle the old deadline still applies
+        short.receive_message()
+    assert short.closed
+    sender.close()
+
+
+def test_closing_wakes_an_idle_receive():
+    left, right = socket.socketpair()
+    connection, other = Connection(left, TIMEOUT_SECONDS), Connection(right, TIMEOUT_SECONDS)
+    errors = []
+
+    def wait():
+        try:
+            connection.receive_message(idle=True)
+        except NetworkError as error:
+            errors.append(error)
+
+    reader = threading.Thread(target=wait)
+    reader.start()
+    time.sleep(0.2)
+
+    connection.close()
+    reader.join(TIMEOUT_SECONDS)
+
+    assert not reader.is_alive() and isinstance(errors[0], ConnectionClosedError)
+    other.close()

@@ -15,7 +15,7 @@ Status values: `PLANNED`, `IN_PROGRESS`, `READY_FOR_MANUAL_VERIFICATION`, `COMPL
 | 6 | Master Key Establishment Protocol | COMPLETED |
 | 7 | Session Key Establishment Protocol | COMPLETED |
 | 8 | Graphical User Interface | COMPLETED |
-| 9 | Encrypted Messaging — Optional Extension | PLANNED |
+| 9 | Encrypted Messaging — Optional Extension | COMPLETED |
 | 10 | Security and Negative Testing | PLANNED |
 | 11 | Three-Computer Integration and Live Testing | PLANNED |
 | 12 | Documentation, Presentation and Submission | PLANNED |
@@ -255,13 +255,15 @@ loopback tests of the CA server and of the real CA process.
 
 ## Stage 9: Encrypted Messaging — Optional Extension
 
-**Status:** PLANNED
+**Status:** COMPLETED
 
 **Objective:** Let the clients exchange messages encrypted with Ks. This is not in the PDF (DEC-015).
 
 **Scope:**
-- Message exchange with AES-256-GCM and a message counter.
-- Starts only after Stage 7 works. It can be dropped without affecting the required work.
+- `core/protocols/secure_messaging.py` (channel, HKDF keys per direction, AES-256-GCM messages with counters, ready and close messages), `core/crypto/kdf.py`, an `idle` receive in `Connection`.
+- `Client.open_secure_session` (A) and the `on_secure_session` callback of `start_responder` (B): the connection stays open. The default behaviour of the earlier stages is unchanged.
+- A "Secure Messaging" tab in the client window. No files, no history on disk, no CA involvement.
+- It does not change the three protocols of the PDF.
 
 **Dependencies:** Stages 7 and 8.
 
@@ -271,10 +273,10 @@ loopback tests of the CA server and of the real CA process.
 - Messages are readable only by the two clients.
 - A replayed, reordered or altered message is rejected.
 
-**Automated tests:** Round trip, replay, reorder, tamper, wrong key.
+**Automated tests:** Round trip in both directions, Unicode, size limits, wrong key, tampered ciphertext, tag, associated data, replay, reorder, other session, lost connection, concurrent senders, nonce policy, plaintext absent on a recorded connection, the window flow.
 
 **Manual verification:** Send messages between two computers and capture the traffic to see that it is
-unreadable.
+unreadable (moved to Stage 11 by the owner).
 
 **Security considerations:** SEC-025 to SEC-028, SEC-040.
 

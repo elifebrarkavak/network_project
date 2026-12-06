@@ -66,8 +66,17 @@ class Lab:
         self.a.obtain_certificate()
         self.b.obtain_certificate()
 
-    def start_responder(self, results=None, key_results=None, progress=None, session_results=None):
-        server = self.b.start_responder(results, key_results, progress, session_results)
+    def start_responder(
+        self,
+        results=None,
+        key_results=None,
+        progress=None,
+        session_results=None,
+        secure_session=None,
+    ):
+        server = self.b.start_responder(
+            results, key_results, progress, session_results, secure_session
+        )
         self.responders.append(server)
         self.configure(self.a, responder_port=server.address[1])
         return server
@@ -132,3 +141,79 @@ def assert_closed_by_the_other_side(connection):
     with pytest.raises(NetworkError):
         connection.receive_message()
     assert connection.closed
+
+
+class Relay:
+    """A TCP relay between a client and a listener that records every byte in both directions.
+
+    It shows what a network observer would capture, and how many connections were used.
+    """
+
+    def __init__(self, target_host, target_port):
+        import socket
+
+        self.captured = {"to_listener": bytearray(), "to_client": bytearray()}
+        self.connections = 0
+        self._target = (target_host, target_port)
+        self._listener = socket.socket()
+        self._listener.bind(("127.0.0.1", 0))
+        self._listener.listen()
+        self._sockets = [self._listener]
+        self._threads = []
+        self.port = self._listener.getsockname()[1]
+        self._spawn(self._accept_loop)
+
+    def _spawn(self, function, *args):
+        thread = threading.Thread(target=function, args=args, daemon=True)
+        self._threads.append(thread)
+        thread.start()
+
+    def _accept_loop(self):
+        import socket
+
+        while True:
+            try:
+                client, _ = self._listener.accept()
+                upstream = socket.create_connection(self._target)
+            except OSError:
+                return
+            self.connections += 1
+            self._sockets += [client, upstream]
+            self._spawn(self._pump, client, upstream, "to_listener")
+            self._spawn(self._pump, upstream, client, "to_client")
+
+    def _pump(self, source, destination, direction):
+        try:
+            while data := source.recv(65536):
+                self.captured[direction] += data
+                destination.sendall(data)
+        except OSError:
+            pass
+        finally:
+            for sock in (source, destination):
+                try:
+                    sock.shutdown(2)
+                except OSError:
+                    pass
+
+    def message_types(self, direction):
+        """The message types of one direction, read from the recorded frames."""
+        import json
+
+        data, types, offset = bytes(self.captured[direction]), [], 0
+        while offset + 4 <= len(data):
+            length = int.from_bytes(data[offset : offset + 4], "big")
+            if offset + 4 + length > len(data):
+                break
+            types.append(json.loads(data[offset + 4 : offset + 4 + length])["type"])
+            offset += 4 + length
+        return types
+
+    def close(self):
+        for sock in self._sockets:
+            try:
+                sock.close()
+            except OSError:
+                pass
+        for thread in self._threads:
+            thread.join(2)

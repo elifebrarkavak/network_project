@@ -98,6 +98,17 @@ QHeaderView::section {{
     background: {SURFACE_RAISED}; color: {TEXT_MUTED}; border: none;
     border-bottom: 1px solid {BORDER}; padding: 6px 8px; font-weight: 600;
 }}
+QFrame#bubbleSent {{
+    background: rgba(59, 130, 246, 0.28); border: 1px solid {ACCENT}; border-radius: 10px;
+}}
+QFrame#bubbleReceived {{
+    background: {SURFACE_RAISED}; border: 1px solid {BORDER}; border-radius: 10px;
+}}
+QFrame#bubbleSent QLabel, QFrame#bubbleReceived QLabel {{ background: transparent; border: none; }}
+QScrollArea#conversationArea {{
+    background: {BACKGROUND}; border: 1px solid {BORDER}; border-radius: 6px;
+}}
+QWidget#conversation {{ background: {BACKGROUND}; }}
 QTabWidget::pane {{ border: none; }}
 QTabBar::tab {{
     background: transparent; color: {TEXT_MUTED}; padding: 8px 16px; margin-right: 4px;

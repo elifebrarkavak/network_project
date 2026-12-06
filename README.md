@@ -3,12 +3,12 @@
 A Python application that lets two clients obtain certificates from a Certificate Authority and then
 establish a master key and a session key, following the three protocols given by the instructor.
 
-> **Status: Stage 8 of 12.** The repository contains the documentation, the development environment,
+> **Status: Stage 9 of 12.** The repository contains the documentation, the development environment,
 > the tests, the cryptographic primitives (`core/crypto`), the TCP infrastructure (`core/networking`),
 > X.509 certificates, the Certificate Authority, certificate request, exchange and verification between
 > Client A and Client B, the Master Key protocol (Protocol 2) and the Session Key protocol (Protocol 3),
-> all on one connection, as terminal applications and as graphical windows (`--gui`).
-> **Encrypted messaging does not exist yet.**
+> all on one connection, as terminal applications and as graphical windows (`--gui`), and encrypted text
+> messaging between the two clients in the windows (an extension that is not in the PDF).
 
 ## Purpose
 
@@ -144,7 +144,7 @@ Run everything from the project root, each program in its own terminal, with the
    Enter. Client A ends after the protocols; stop the others with Ctrl+C.
 
 The CA creates a new key every time it starts, so after a CA restart the `[trust]` values must be replaced.
-Encrypted messaging with the session key is not implemented yet.
+Messaging is available in the windows only (the terminal programs stop after the three protocols).
 
 ### Graphical windows
 
@@ -161,7 +161,8 @@ The flow on one computer: both clients generate their keys and show the fingerpr
 enrolls both fingerprints and starts the server (a new CA key is created at every start, so enrollment is
 locked while it runs); the CA certificate is exported; each client selects the file and **types** the CA
 fingerprint, verifies it, requests its certificate; Client B starts listening; Client A establishes the
-secure session. Enrollments live in memory for the session. No private key, Master Key, Session Key or
+secure session; the **Secure Messaging** tab then lets the clients exchange encrypted text (AES-256-GCM,
+keys derived from the Session Key; the history is not saved). Enrollments live in memory for the session. No private key, Master Key, Session Key or
 nonce is ever shown.
 
 **macOS note.** If the project is in an iCloud-synced folder (for example the Desktop), iCloud can mark the

@@ -69,10 +69,12 @@ def test_a_side_that_only_sent_is_never_shown_as_accepted():
 
 def test_every_progress_sentence_of_the_window_exists_in_the_backend():
     """If the backend changes a sentence, the window would silently stop showing it."""
-    source = "".join(
-        (ROOT / "core" / "protocols" / name).read_text(encoding="utf-8")
-        for name in ("master_key_exchange.py", "session_key_exchange.py")
-    )
+    files = [
+        ROOT / "core" / "protocols" / "master_key_exchange.py",
+        ROOT / "core" / "protocols" / "session_key_exchange.py",
+        ROOT / "apps" / "client_common" / "service.py",  # the secure session sentences
+    ]
+    source = "".join(path.read_text(encoding="utf-8") for path in files)
 
     for sentence in events._PROGRESS:
         assert f'"{sentence}"' in source, sentence

@@ -50,6 +50,14 @@ from apps.client_common.settings import (
 from core.certificates.validation import is_valid_subject_id, normalize_fingerprint
 from core.networking.exceptions import ConnectionClosedError
 from core.networking.server import Server
+from core.protocols.secure_messaging import (
+    KIND_REJECTED,
+    Incoming,
+    InvalidMessageText,
+    SecureChannel,
+    validate_text,
+)
+from ui.client.messaging_panel import MessagingPanel
 from ui.common import theme
 from ui.common.widgets import (
     ActivityLog,
@@ -150,6 +158,8 @@ def _port_spin(value: int) -> QSpinBox:
 
 class ClientWindow(QMainWindow):
     update_received = Signal(object)  # an events.Update, possibly from a backend thread
+    secure_session_ready = Signal(object)  # a new SecureChannel of Client B (backend thread)
+    channel_event = Signal(object)  # (channel, Incoming or Ended) from a reader thread
 
     def __init__(
         self, role: str, settings: ClientSettings | None = None, notice: str | None = None
@@ -164,11 +174,19 @@ class ClientWindow(QMainWindow):
         self._cancelling = False
         self._active_stage: Stage | None = None
         self._tasks = TaskGroup(self)
+        self._sessions = TaskGroup(
+            self
+        )  # readers of secure sessions: they run as long as a session
+        self._channel: SecureChannel | None = None
+        self._sending = False
         self.setWindowTitle(f"{ROLE_TITLES[role]} — Network Security Project")
         self.resize(1300, 900)
         self.setMinimumSize(1000, 700)
         self._build()
         self.update_received.connect(self._apply)
+        self.secure_session_ready.connect(self._attach_channel)
+        self.channel_event.connect(self._on_channel_event)
+        self._sessions.changed.connect(self._refresh)
         self._tasks.changed.connect(self._refresh)
         if notice:
             self.log.add(notice, "warning")
@@ -192,7 +210,7 @@ class ClientWindow(QMainWindow):
         layout.addLayout(header)
         layout.addWidget(
             muted_label(
-                "Certificate request, certificate exchange, Master Key and Session Key protocols."
+                "Certificate request and exchange, Master Key, Session Key and secure messaging."
             )
         )
         self.log = ActivityLog()
@@ -204,11 +222,18 @@ class ClientWindow(QMainWindow):
             columns.addWidget(_scroll(column))
             columns.setStretchFactor(index, 4 if index < 2 else 5)
             columns.setCollapsible(index, False)
+        self.messaging = MessagingPanel()
+        self.messaging.send_requested.connect(self._send_message)
+        self.messaging.disconnect_requested.connect(self._disconnect)
+        self.tabs = QTabWidget()
+        self.tabs.tabBar().setDrawBase(False)
+        self.tabs.addTab(columns, "Session Setup")
+        self.tabs.addTab(self.messaging, "Secure Messaging")
         log_card = Card("Protocol Activity Log")
         log_card.body.addWidget(self.log, 1)
         log_card.setMinimumHeight(130)
         rows = QSplitter(Qt.Orientation.Vertical)
-        rows.addWidget(columns)
+        rows.addWidget(self.tabs)
         rows.addWidget(log_card)
         rows.setStretchFactor(0, 5)
         rows.setStretchFactor(1, 2)
@@ -573,19 +598,21 @@ class ClientWindow(QMainWindow):
         host, port = client.settings.responder_host, client.settings.responder_port
         self.log.add(f"Connecting to {host}:{port}")
         self._tasks.run(
-            lambda: client.establish_with_peer(self._on_exchange, self._on_progress),
-            on_success=self._session_finished,
+            lambda: client.open_secure_session(self._on_exchange, self._on_progress),
+            on_success=self._session_opened,
             on_failure=self._session_failed,
         )
 
-    def _session_finished(self, _keys: object) -> None:
+    def _session_opened(self, channel: SecureChannel) -> None:
+        """Client A: the ready message of B was verified, so B accepted the Session Key."""
         self._connecting = False
         self.peer_notice.show_message(
-            "The Session Key confirmation was sent. Client A cannot see whether Client B accepted "
-            "it: check the Client B window.",
+            "Secure session ready: Client B accepted the Session Key. "
+            "You can send messages in the Secure Messaging tab.",
             "success",
         )
-        self._refresh()
+        self._attach_channel(channel)
+        self._sessions.run(lambda: channel.run(self._channel_handler(channel)))
 
     def _session_failed(self, error: Exception) -> None:
         self._connecting = False
@@ -615,6 +642,7 @@ class ClientWindow(QMainWindow):
                 self._on_master_key_result,
                 self._on_progress,
                 self._on_session_key_result,
+                self._on_secure_session,
             ),
             on_success=self._listening,
             on_failure=self._listen_failed,
@@ -674,6 +702,96 @@ class ClientWindow(QMainWindow):
         if isinstance(result, Exception):
             self.update_received.emit(failure_update(Stage.SESSION_KEY, str(result)))
 
+    def _on_secure_session(self, result: object):
+        """Client B (server thread): hand the channel to the window, return its message handler."""
+        if isinstance(result, Exception):
+            self.update_received.emit(failure_update(Stage.SECURE_MESSAGING, str(result)))
+            return None
+        self.secure_session_ready.emit(result)
+        return self._channel_handler(result)
+
+    def _channel_handler(self, channel: SecureChannel):
+        return lambda event: self.channel_event.emit((channel, event))
+
+    # --- the secure session (these run in the GUI thread) ------------------------------------
+
+    @Slot(object)
+    def _attach_channel(self, channel: SecureChannel) -> None:
+        if self._channel is not None and self._channel.ready:
+            self.log.add("A second secure session was refused: one session is active", "warning")
+            channel.close()
+            return
+        self._channel = channel
+        self.messaging.new_conversation()
+        peer = self.peer_id_edit.text().strip()
+        self.messaging.set_session(True, "Secure session ready", "success", peer)
+        self.log.add("Secure session ready", "success")
+        self.tabs.setCurrentWidget(self.messaging)
+        self._refresh()
+
+    @Slot(object)
+    def _on_channel_event(self, item: tuple) -> None:
+        channel, event = item
+        if channel is not self._channel:
+            return
+        if isinstance(event, Incoming):
+            self.log.add(f"Authentication tag verified (sequence {event.sequence})", "success")
+            self.log.add(f"Message decrypted (sequence {event.sequence})")
+            self.messaging.add_received(event.sequence, event.text)
+            return
+        self._channel = None
+        if event.kind == KIND_REJECTED:
+            self.log.add(f"Message rejected: {event.reason}", "error")
+            self.stages.set_stage(Stage.SECURE_MESSAGING, StageStatus.FAILED.value, event.reason)
+        self.log.add("Session disconnected", "warning")
+        self.messaging.set_session(False, "Session disconnected", "warning", None)
+        self.messaging.notice.show_message(
+            f"The secure session ended: {event.reason}. Messages cannot be sent any more.",
+            "error" if event.kind == KIND_REJECTED else "warning",
+        )
+        self._refresh()
+
+    def _send_message(self, text: str) -> None:
+        channel = self._channel
+        if channel is None or not channel.ready:
+            self.messaging.notice.show_message("There is no secure session.", "error")
+            return
+        try:
+            validate_text(text)
+        except InvalidMessageText as error:
+            self.messaging.notice.show_message(str(error), "error")
+            return
+        self.messaging.notice.clear_message()
+        self._sending = True
+        self.messaging.set_sending(True)
+        self._sessions.run(
+            lambda: channel.send_text(text),
+            on_success=lambda sequence: self._message_sent(channel, sequence, text),
+            on_failure=self._send_failed,
+        )
+
+    def _message_sent(self, channel: SecureChannel, sequence: int, text: str) -> None:
+        self._sending = False
+        self.messaging.set_sending(False)
+        if channel is not self._channel:
+            return
+        self.messaging.input.clear()
+        self.log.add(f"Message encrypted (sequence {sequence})")
+        self.log.add(f"Encrypted message sent (sequence {sequence})", "success")
+        self.messaging.add_sent(sequence, text)
+
+    def _send_failed(self, error: Exception) -> None:
+        self._sending = False
+        self.messaging.set_sending(False)
+        self.log.add(f"Message not sent: {error}", "error")
+        self.messaging.notice.show_message(f"Message not sent: {error}", "error")
+
+    def _disconnect(self) -> None:
+        channel = self._channel
+        if channel is not None:
+            self.log.add("Disconnecting the secure session")
+            self._sessions.run(channel.close)
+
     @Slot(object)
     def _apply(self, update: Update) -> None:
         if update.restart:
@@ -712,12 +830,13 @@ class ClientWindow(QMainWindow):
         keys = client is not None
         certificate = keys and client.certificate is not None
         listening = self._server is not None
-        self.generate_button.setEnabled(not busy and not listening)
+        in_session = self._channel is not None
+        self.generate_button.setEnabled(not busy and not listening and not in_session)
         self.copy_button.setEnabled(keys)
         self.verify_button.setEnabled(keys and not busy)
         self.request_button.setEnabled(keys and self._ca_trusted and not busy)
         if self._role == ROLE_A:
-            self.establish_button.setEnabled(certificate and not busy)
+            self.establish_button.setEnabled(certificate and not busy and not in_session)
             self.cancel_button.setEnabled(self._connecting)
         else:
             self.listen_button.setEnabled(certificate and not listening and not busy)
@@ -730,10 +849,14 @@ class ClientWindow(QMainWindow):
         self._cancelling = True
         if self._client is not None:
             self._client.cancel()
+        channel, self._channel = self._channel, None
+        if channel is not None:
+            channel.close()
         server, self._server = self._server, None
         self._tasks.shutdown()
         if server is not None:
             server.shutdown()
+        self._sessions.shutdown()
         super().closeEvent(event)
 
 

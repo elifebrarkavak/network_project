@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from apps.client_common.events import Stage
+from core.networking.constants import LOOPBACK_HOST
 
 HEX_64 = re.compile(r"[0-9a-f]{64}")
 NO_VALUE = "—"
@@ -94,3 +95,16 @@ def request_certificate(window, wait_for) -> None:
         lambda: stage_status(window, Stage.CERTIFICATE_REQUEST) in ("Completed", "Failed"),
         "the certificate request",
     )
+
+
+def start_listening(b, port: int, wait_for) -> None:
+    b.peer_host_edit.setText(LOOPBACK_HOST)
+    b.peer_port_spin.setValue(port)
+    click(b.listen_button)
+    wait_for(lambda: b.listener_badge.text() == "Listening", "Client B to listen")
+
+
+def establish(a, port: int, wait_for, *, stage=Stage.SECURE_MESSAGING) -> None:
+    a.peer_port_spin.setValue(port)
+    click(a.establish_button)
+    wait_for(lambda: stage_status(a, stage) in ("Completed", "Failed"), "Client A's protocols")

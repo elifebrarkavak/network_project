@@ -267,6 +267,20 @@ flowchart LR
 | 3 | Km from Protocol 2 | Ks |
 | Messaging | Ks from Protocol 3 | Not part of the PDF |
 
+## 6a. Secure messaging (extension, Stage 9, not in the PDF)
+
+After Protocol 3 the clients may send text messages on the same connection. The three protocols are not
+changed. Working design, approved by the owner, not part of the PDF and not confirmed by the instructor.
+
+| Element | Implementation |
+|---|---|
+| Keys | HKDF-SHA256 over Ks gives one key per direction (A to B, B to A). Salt: the digest of the Master Key handshake. Info: application, version, purpose, direction, ID<sub>A</sub>, ID<sub>B</sub>. Ks is never used directly. |
+| Messages | `SECURE_SESSION_READY` (B to A, sequence 0, sent after B accepted Ks: A then knows that B accepted it), `SECURE_MESSAGE`, `SECURE_SESSION_CLOSE` (authenticated end). Fields: `sequence` and `ciphertext` (Base64 of nonce ‖ ciphertext ‖ tag). |
+| Encryption | AES-256-GCM, UTF-8 text of 1 to 4096 bytes, no empty message. Associated data: application, version, session context, sender, recipient, message type, sequence number. |
+| Counters and nonces | One counter per direction from 0. A message with another sequence number is rejected. New random 96-bit nonce per message; the sender draws again on a repeat, the receiver rejects a repeated nonce; at most 10 000 messages per direction. |
+| Failure | An invalid, replayed, reordered or unauthentic message ends the session: the connection is closed and the keys are dropped. A lost connection ends it too. A new connection runs all protocols again. |
+| Not provided | Delivery receipts (a sent message is "Sent", never "Delivered"), forward secrecy, persistent history. |
+
 ## 7. Summary of proposed changes
 
 | PDF element | Proposal | Status | Question |

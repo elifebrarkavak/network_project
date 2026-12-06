@@ -10,66 +10,18 @@ from gui_lab import (
     all_texts,
     ca_fingerprint,
     click,
-    enroll,
-    export_ca_certificate,
-    generate_keys,
+    establish,
     hex_values,
-    request_certificate,
     stage_status,
-    start_ca,
-    trust_ca,
+    start_listening,
 )
 
 from apps.client_common.events import Stage
-from apps.client_common.settings import ROLE_A, ROLE_B
 from core.networking.connection import Connection
 from core.networking.constants import LOOPBACK_HOST
 from core.networking.exceptions import NetworkError
-from ui.certificate_authority.main_window import CAWindow
-from ui.client.main_window import ClientWindow
 
 ALL_STAGES = list(Stage)
-
-
-@pytest.fixture
-def world(windows, wait_for, free_port, tmp_path, monkeypatch):
-    """Three windows after setup: keys, enrollment, running CA, trust and both certificates."""
-    ca = windows(CAWindow())
-    a = windows(ClientWindow(ROLE_A))
-    b = windows(ClientWindow(ROLE_B))
-    fingerprint_a = generate_keys(a, wait_for)
-    fingerprint_b = generate_keys(b, wait_for)
-    enroll(ca, "client-a", fingerprint_a)
-    enroll(ca, "client-b", fingerprint_b)
-    ca_port = free_port()
-    start_ca(ca, ca_port, wait_for)
-    pem = tmp_path / "ca.pem"
-    export_ca_certificate(ca, pem, monkeypatch)
-    for client in (a, b):
-        trust_ca(client, pem, ca_fingerprint(ca), ca_port, wait_for, monkeypatch)
-        assert client.trust_badge.text() == "Verified"
-        request_certificate(client, wait_for)
-    return {
-        "ca": ca,
-        "a": a,
-        "b": b,
-        "fingerprints": {fingerprint_a, fingerprint_b},
-        "ca_port": ca_port,
-        "pem": pem,
-    }
-
-
-def start_listening(b, port, wait_for):
-    b.peer_host_edit.setText(LOOPBACK_HOST)
-    b.peer_port_spin.setValue(port)
-    click(b.listen_button)
-    wait_for(lambda: b.listener_badge.text() == "Listening", "Client B to listen")
-
-
-def establish(a, port, wait_for, *, stage=Stage.SESSION_KEY):
-    a.peer_port_spin.setValue(port)
-    click(a.establish_button)
-    wait_for(lambda: stage_status(a, stage) in ("Completed", "Failed"), "Client A's protocols")
 
 
 def test_the_whole_flow_runs_through_the_three_windows(world, wait_for, free_port):
@@ -79,11 +31,13 @@ def test_the_whole_flow_runs_through_the_three_windows(world, wait_for, free_por
     start_listening(b, port, wait_for)
 
     establish(a, port, wait_for)
-    wait_for(lambda: stage_status(b, Stage.SESSION_KEY) == "Completed", "Client B's decision")
+    wait_for(lambda: stage_status(b, Stage.SECURE_MESSAGING) == "Completed", "Client B's decision")
 
     # Every stage ends Completed on both sides, with the wording that fits what each side knows.
     for window in (a, b):
-        assert [stage_status(window, stage) for stage in ALL_STAGES] == ["Completed"] * 6
+        assert [stage_status(window, stage) for stage in ALL_STAGES] == ["Completed"] * len(
+            ALL_STAGES
+        )
     assert a.stages.detail_of(Stage.MASTER_KEY) == "Master key sent"
     assert a.stages.detail_of(Stage.SESSION_KEY) == "Session key confirmation sent"
     assert b.stages.detail_of(Stage.MASTER_KEY) == "Master key accepted"
@@ -185,10 +139,10 @@ def test_client_b_can_serve_a_second_connection_after_a_failed_one(world, wait_f
 
     a.peer_id_edit.setText("client-b")
     establish(a, port, wait_for)
-    wait_for(lambda: stage_status(b, Stage.SESSION_KEY) == "Completed", "Client B's decision")
+    wait_for(lambda: stage_status(b, Stage.SECURE_MESSAGING) == "Completed", "Client B's decision")
 
     assert stage_status(a, Stage.SESSION_KEY) == "Completed"
-    assert [stage_status(b, stage) for stage in ALL_STAGES] == ["Completed"] * 6
+    assert [stage_status(b, stage) for stage in ALL_STAGES] == ["Completed"] * len(ALL_STAGES)
 
 
 def test_closing_the_windows_releases_the_sockets(world, wait_for, free_port):

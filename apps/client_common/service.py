@@ -23,6 +23,7 @@ from core.protocols.master_key_exchange import (
     initiate_master_key_exchange,
     respond_to_master_key_exchange,
 )
+from core.protocols.secure_messaging import Ended, Incoming, SecureChannel
 from core.protocols.session_key_exchange import (
     EstablishedKeys,
     initiate_session_key_exchange,
@@ -33,6 +34,12 @@ RESPONDER_MAX_CONNECTIONS = 2
 PROTOCOL_FAILURES = (ProtocolError, CertificateError, CryptoError, NetworkError)
 
 TraceCallback = Callable[[str, str], None]
+EventHandler = Callable[[Incoming | Ended], None]
+
+
+def _report(progress: ProgressCallback | None, text: str) -> None:
+    if progress is not None:
+        progress(text)
 
 
 class _TracedConnection:
@@ -46,8 +53,8 @@ class _TracedConnection:
         self._connection.send_message(message_type, payload)
         self._trace("sent", message_type)
 
-    def receive_message(self):
-        message = self._connection.receive_message()
+    def receive_message(self, **options):
+        message = self._connection.receive_message(**options)
         self._trace("received", message.type)
         return message
 
@@ -174,6 +181,48 @@ class Client:
         self._keys = keys
         return keys
 
+    def open_secure_session(
+        self,
+        on_exchange: Callable[[x509.Certificate], None] | None = None,
+        progress: ProgressCallback | None = None,
+    ) -> SecureChannel:
+        """Client A: the three protocols, then the secure messaging session, on one connection.
+
+        The connection stays open and belongs to the returned channel. Messaging starts only when
+        the ready message of B has been verified, which also proves that B accepted the Session
+        Key. When the session ends, its keys are dropped; a new session runs all protocols again.
+        """
+        self._require_certificate()
+        self.peer_certificate = self._keys = None
+        settings = self.settings
+        connection = Connection.connect(
+            settings.responder_host, settings.responder_port, settings.timeout_seconds
+        )
+        self._connection = connection
+        try:
+            keys = self._initiate_protocols(_traced(connection, self.trace), on_exchange, progress)
+            self._keys = keys
+            channel = SecureChannel(
+                connection,
+                keys,
+                settings.subject_id,
+                settings.expected_peer_id,
+                initiator=True,
+                on_end=lambda: self._drop_keys(keys),
+            )
+            _report(progress, "Waiting for the secure session ready message")
+            channel.await_ready()
+            _report(progress, "Secure session ready message verified")
+        except BaseException:
+            connection.close()
+            self._keys = None
+            raise
+        return channel
+
+    def _drop_keys(self, keys: EstablishedKeys) -> None:
+        if self._keys is keys:  # the keys of another connection are not touched
+            self._keys = None
+
     def _initiate_protocols(
         self,
         connection: Connection,
@@ -209,6 +258,7 @@ class Client:
         on_master_key: Callable[[MasterKeyResult | Exception], None] | None = None,
         progress: ProgressCallback | None = None,
         on_session_key: Callable[[EstablishedKeys | Exception], None] | None = None,
+        on_secure_session: Callable[[SecureChannel | Exception], EventHandler | None] | None = None,
     ) -> Server:
         """Client B: listen for Client A.
 
@@ -224,7 +274,7 @@ class Client:
 
         def handle(connection: Connection) -> None:
             self._keys = None  # a new handshake never keeps the keys of an older one
-            connection = _traced(connection, self.trace)
+            raw, connection = connection, _traced(connection, self.trace)
             try:
                 peer_certificate = respond_to_exchange(
                     connection, certificate, ca_certificate, settings.expected_peer_id
@@ -271,6 +321,8 @@ class Client:
             keys = self._keys = EstablishedKeys(master_key, session_key)
             if on_session_key is not None:
                 on_session_key(keys)
+            if on_secure_session is not None:
+                self._serve_secure_session(raw, keys, progress, on_secure_session)
 
         server = Server(
             settings.responder_host,
@@ -281,6 +333,33 @@ class Client:
         )
         server.start()
         return server
+
+    def _serve_secure_session(self, connection, keys, progress, on_secure_session) -> None:
+        """Client B: send the ready message, then deliver messages until the session ends.
+
+        `on_secure_session` gets the channel (or the error) and returns the function that gets the
+        received messages. The connection stays open as long as this runs.
+        """
+        settings = self.settings
+        channel = SecureChannel(
+            connection,
+            keys,
+            settings.subject_id,
+            settings.expected_peer_id,
+            initiator=False,
+            on_end=lambda: self._drop_keys(keys),
+        )
+        try:
+            channel.announce_ready()
+        except PROTOCOL_FAILURES as error:
+            on_secure_session(error)
+            return
+        _report(progress, "Secure session ready message sent")
+        handler = on_secure_session(channel)
+        if handler is None:
+            channel.close()
+            return
+        channel.run(handler)
 
     def _require_certificate(self) -> None:
         if self.certificate is None or self.ca_certificate is None:
