@@ -17,7 +17,7 @@ Status values: `PLANNED`, `IN_PROGRESS`, `READY_FOR_MANUAL_VERIFICATION`, `COMPL
 | 8 | Graphical User Interface | COMPLETED |
 | 9 | Encrypted Messaging — Optional Extension | COMPLETED |
 | 10 | Security and Negative Testing | COMPLETED |
-| 11 | Three-Computer Integration and Live Testing | PLANNED |
+| 11 | Three-Computer Integration and Live Testing | IN_PROGRESS |
 | 12 | Documentation, Presentation and Submission | PLANNED |
 
 The status line of each stage below is the one that counts. Keep this table in sync with it.
@@ -307,13 +307,17 @@ unreadable (moved to Stage 11 by the owner).
 
 ## Stage 11: Three-Computer Integration and Live Testing
 
-**Status:** PLANNED
+**Status:** IN_PROGRESS
 
 **Objective:** Run the system on three laptops.
 
 **Scope:**
 - LAN settings, firewall, start order and a run book.
 - A rehearsal of the presentation.
+- Three sub-stages, run in this order. Nothing counts as verified until the owner has done it by hand.
+  - **11A, manual verification on the MacBook (three windows on one computer): COMPLETED.** The owner reported 18 of 18 manual checks passed: opening the three windows, key generation, enrollment, CA start, CA certificate export, CA trust verification, certificates, Client B listening, Client A connecting, certificate exchange, Master Key, Session Key, two-way encrypted messaging with Turkish characters and emoji, disconnect and reconnect, the negative tests (wrong peer ID, connecting to a client that does not listen, wrong CA fingerprint, sending without a session), the visual design and usability, and closing the applications. No problem was found and no design change was asked for.
+  - 11B, Windows compatibility verification: not started. Nothing on Windows is verified yet.
+  - 11C, three-computer LAN integration: not started.
 
 **Dependencies:** Stages 8 and 10.
 
