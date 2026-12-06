@@ -14,14 +14,17 @@ from apps.client_common.settings import (
     load_client_settings,
 )
 from core.certificates.exceptions import CertificateError
+from core.crypto.exceptions import CryptoError
 from core.crypto.hashing import public_key_fingerprint
 from core.networking.exceptions import NetworkError
+from core.protocols.exceptions import ProtocolError
+from core.protocols.master_key_exchange import MasterKeyResult
 
 EXIT_OK = 0
 EXIT_ERROR = 1
 EXIT_CONFIG_ERROR = 2
 STOP_CHECK_SECONDS = 1.0
-EXPECTED_FAILURES = (SettingsError, CertificateError, NetworkError)
+EXPECTED_FAILURES = (SettingsError, CertificateError, CryptoError, NetworkError, ProtocolError)
 
 
 def _say(text: str, *, error: bool = False) -> None:
@@ -49,6 +52,12 @@ def _report_exchange(result: x509.Certificate | Exception) -> None:
         )
 
 
+def _report_master_key(result: MasterKeyResult | Exception) -> None:
+    """Success is reported by the progress lines. The key itself is never shown."""
+    if isinstance(result, Exception):
+        _say(f"Protocol failed: {result}", error=True)
+
+
 def _after_confirmation(
     client: Client, config_path: Path, ask: Callable[[str], str], prompt: str, action: Callable
 ):
@@ -63,7 +72,10 @@ def _after_confirmation(
             client.settings = load_client_settings(config_path, client.settings.role)
             return action()
         except EXPECTED_FAILURES as error:
-            _say(f"Failed: {error}", error=True)
+            _say(
+                f"{'Protocol failed' if isinstance(error, ProtocolError) else 'Failed'}: {error}",
+                error=True,
+            )
 
 
 def run_client(
@@ -104,18 +116,17 @@ def run_client(
         _say(f"Certificate received and verified against the trusted CA:\n{_describe(certificate)}")
 
         if role == ROLE_A:
-            peer = _after_confirmation(
+            _after_confirmation(
                 client,
                 config_path,
                 ask,
-                f"Start Client B, then press Enter to exchange certificates with "
-                f"{settings.expected_peer_id}.",
-                client.exchange_with_peer,
+                f"Start Client B, then press Enter to exchange certificates and the master key "
+                f"with {settings.expected_peer_id}.",
+                lambda: client.establish_with_peer(_report_exchange, _say),
             )
-            _report_exchange(peer)
             return EXIT_OK
 
-        server = client.start_responder(_report_exchange)
+        server = client.start_responder(_report_exchange, _report_master_key, _say)
         host, port = server.address
         _say(f"Waiting for {settings.expected_peer_id} on {host}:{port}. Press Ctrl+C to stop.")
         stop_event = stop_event or threading.Event()

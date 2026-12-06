@@ -139,6 +139,16 @@ def test_the_manual_enrollment_flow_with_the_real_programs(tmp_path, project_roo
         client_b.read_until("Certificate exchange complete")
         exchange_b = FINGERPRINT.search(client_b.read_until("public key fingerprint")).group(1)
 
+        # 8. The Master Key protocol follows on the same connection. A can only say that it sent
+        # the key, B says that it accepted it. Neither prints the key.
+        for line in ("Master key exchange started", "Nonce challenge verified", "Master key sent"):
+            assert line in exchange_a
+        assert "Master key accepted" not in exchange_a
+        client_b.read_until("Master key exchange started")
+        client_b.read_until("Nonce challenge verified")
+        client_b.read_until("Master key signature verified")
+        client_b.read_until("Master key accepted")
+
         # Each client verified the certificate that holds the key of the other client.
         assert (
             f"public key fingerprint: {fingerprint_b}"
@@ -148,9 +158,15 @@ def test_the_manual_enrollment_flow_with_the_real_programs(tmp_path, project_roo
 
         assert client_b.interrupt() == 0
         assert ca.interrupt() == 0
+        known = {fingerprint_a, fingerprint_b, ca_fingerprint}
         for program in (client_a, client_b, ca):
+            program.output.extend(program.process.stdout.readlines())
+            text = "".join(program.output)
             assert program.errors() == ""
-            assert "PRIVATE KEY" not in "".join(program.output)
+            assert "PRIVATE KEY" not in text
+            # No 256-bit value except the public fingerprints is printed (so not Km either).
+            assert set(re.findall(r"\b[0-9a-f]{64}\b", text)) <= known
+            assert not re.findall(r"[A-Za-z0-9+/]{43}=", text)
 
     with pytest.raises(NetworkError):
         Connection.connect(LOOPBACK_HOST, ca_port, timeout=STOP_WAIT_SECONDS)

@@ -13,6 +13,7 @@ from core.crypto.hashing import public_key_fingerprint
 from core.networking.connection import Connection
 from core.networking.constants import LOOPBACK_HOST
 from core.protocols.certificate_exchange import CERTIFICATE_EXCHANGE
+from core.protocols.master_key_exchange import HandshakeState
 
 WAIT_SECONDS = 5.0
 
@@ -51,21 +52,28 @@ class World:
         config.write_text("\n".join(lines), encoding="utf-8")
         self.arguments = ["--config", str(config)]
         self.reports = queue.Queue()
+        self.key_reports = queue.Queue()
         self.listening = threading.Event()
 
         original_report = runner._report_exchange
+        original_key_report = runner._report_master_key
         original_start = Client.start_responder
 
         def report(result):
             original_report(result)
             self.reports.put(result)
 
-        def start_and_signal(client, on_exchange=None):
-            responder = original_start(client, on_exchange)
+        def start_and_signal(client, *arguments):
+            responder = original_start(client, *arguments)
             self.listening.set()
             return responder
 
+        def report_key(result):
+            original_key_report(result)
+            self.key_reports.put(result)
+
         monkeypatch.setattr(runner, "_report_exchange", report)
+        monkeypatch.setattr(runner, "_report_master_key", report_key)
         monkeypatch.setattr(Client, "start_responder", start_and_signal)
 
 
@@ -101,6 +109,7 @@ def test_both_clients_run_the_whole_flow_and_survive_a_bad_message(world, capsys
 
     code_a = run_client(ROLE_A, world.arguments, ask=ask_a)
     peer_of_b = world.reports.get(timeout=WAIT_SECONDS)
+    key_of_b = world.key_reports.get(timeout=WAIT_SECONDS)
     stop_b.set()
     thread_b.join(WAIT_SECONDS)
 
@@ -108,11 +117,21 @@ def test_both_clients_run_the_whole_flow_and_survive_a_bad_message(world, capsys
     assert code_a == EXIT_OK
     assert results == [EXIT_OK]
     assert public_key_fingerprint(peer_of_b.public_key()) == world.fingerprint_a
-    assert f"public key fingerprint: {world.fingerprint_b}" in captured.out.split("exchange")[-1]
+    assert (
+        f"public key fingerprint: {world.fingerprint_b}"
+        in captured.out.split("Certificate exchange")[-1]
+    )
     assert captured.out.count("Certificate received and verified") == 2
     assert "Waiting for client-a" in captured.out
     assert "A certificate exchange failed" in captured.err
     assert "Failed:" not in captured.err
+    assert "Protocol failed" not in captured.err
+    assert key_of_b.state is HandshakeState.KEY_ACCEPTED
+    assert "Master key sent" in captured.out
+    assert captured.out.count("Nonce challenge verified") == 2
+    assert captured.out.count("Master key exchange started") == 2
+    assert captured.out.count("Master key accepted") == 1
+    assert key_of_b.master_key.hex() not in captured.out + captured.err
 
 
 def test_client_b_stops_when_it_cannot_listen(world, capsys):

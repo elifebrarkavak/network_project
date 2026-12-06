@@ -154,15 +154,20 @@ The PDF draws only the messages. These checks are what the nonces are for.
 
 A and B share Km. Nobody else can read it. B has evidence that A produced it.
 
-### 3.2 Part B: proposed implementation (not approved)
+### 3.2 Part B: implementation (Stage 6, working design, not approved by the instructor)
 
-| Original element | Proposed |
+| Original element | Implementation |
 |---|---|
-| E(PU, M) | RSA-OAEP with SHA-256 and MGF1(SHA-256), empty label (DEC-005) |
-| N<sub>1</sub>, N<sub>2</sub> | 32 random bytes from the `secrets` module |
-| Km | 256 random bits from the `secrets` module, used as an AES-256 key |
-| E(PR<sub>a</sub>, Km) | An RSA-PSS signature. OAEP cannot encrypt with a private key (OQ-02). |
-| Message 4 | Cannot be built literally. See the size analysis in section 5 and the options in OQ-03. |
+| E(PU, M) | RSA-OAEP with SHA-256 and MGF1(SHA-256), empty label (DEC-005). The plaintext is raw bytes: N<sub>1</sub> ‖ ID<sub>A</sub>, N<sub>1</sub> ‖ N<sub>2</sub> ‖ ID<sub>B</sub>, N<sub>2</sub>. Each ciphertext is 256 bytes. |
+| ID<sub>B</sub> in message 2 | **Added** (security adaptation). A checks N<sub>1</sub> and that ID<sub>B</sub> is the expected peer. |
+| N<sub>1</sub>, N<sub>2</sub>, Km | 32 random bytes each from the `secrets` module. New for every handshake. A creates Km. |
+| E(PR<sub>a</sub>, Km) and the size problem (OQ-03) | **Hybrid adaptation.** A signs Km and the context with RSA-PSS. Km ‖ signature (288 bytes) is encrypted with AES-256-GCM under a one-time key Kt (32 random bytes, independent of Km). Kt is wrapped with RSA-OAEP under PU<sub>b</sub>. Message 4 = {wrapped_key, ciphertext}. |
+| Signed context | Length-prefixed fields: protocol identifier `NETSEC-MASTER-KEY`, version, purpose, ID<sub>A</sub>, ID<sub>B</sub>, N<sub>1</sub>, N<sub>2</sub>, SHA-256 fingerprints of PU<sub>a</sub> and PU<sub>b</sub>, then Km. |
+| AES-GCM associated data | The same fields without Km, with another purpose label (so message 4 of another session fails). |
+| Km or Ks in message 4 | Read as Km (OQ-01, working assumption). |
+| Messages | `MASTER_KEY_1` to `MASTER_KEY_4`, sent on the connection of the certificate exchange. There is no fifth message. |
+
+**States.** A: READY, NONCE_SENT, CHALLENGE_ANSWERED, KEY_SENT. B: READY, CHALLENGE_SENT, CHALLENGE_VERIFIED, KEY_ACCEPTED. Any error gives FAILED, drops the values of the handshake and closes the connection. B accepts Km only when decryption, the GCM tag and associated data, the length, the signature and the context are valid. KEY_SENT does not prove that B accepted the key. Explicit key confirmation is left to Stage 7.
 
 ## 4. Protocol 3: obtaining the symmetric session key Ks using Km
 
@@ -232,7 +237,7 @@ A certificate formula that encrypted the whole content with the private key woul
 an RSA-2048 public key alone is about 294 bytes in DER form. The figure on p.2 signs a hash, so this is
 not a problem there.
 
-Options for message 4 (OQ-03). None is chosen.
+Options for message 4 (OQ-03). Option 2 is implemented in Stage 6 as a working design (not approved by the instructor).
 
 | Option | Description | Remark |
 |---|---|---|
@@ -262,7 +267,8 @@ flowchart LR
 | PDF element | Proposal | Status | Question |
 |---|---|---|---|
 | Encrypt a hash with the CA private key | RSA-PSS signature | Not approved | OQ-02 |
-| E(PR<sub>a</sub>, K) in message 4 | Signature, sent with a size-compatible construction | Not approved | OQ-02, OQ-03 |
-| K<sub>s</sub> in message 4 | Read as Km | Not approved | OQ-01 |
+| E(PR<sub>a</sub>, K) in message 4 | RSA-PSS signature inside an AES-GCM package wrapped with RSA-OAEP (implemented, Stage 6) | Not approved | OQ-02, OQ-03 |
+| K<sub>s</sub> in message 4 | Read as Km (used in Stage 6) | Not approved | OQ-01 |
+| ID<sub>B</sub> in message 2 | Added to the encrypted content | Not approved | OQ-03 |
 | Simplified X.509 | JSON structure with canonical bytes | Not approved | OQ-04 |
 | f | Not chosen | Open | OQ-07 |

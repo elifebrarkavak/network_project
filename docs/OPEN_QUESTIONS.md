@@ -33,8 +33,8 @@ who decided and when.
 
 **Status:** PROPOSED
 
-**Working assumption (owner, Stage 2):** Km for the master key, Ks for the session key. Confirmation by
-the instructor is still open.
+**Working assumption (owner, Stage 2, used in Stage 6):** Km for the master key, Ks for the session key.
+Confirmation by the instructor is still open.
 
 **Source:** p.3, Protocol 2 figure and title; F-03.
 
@@ -80,25 +80,22 @@ followed literally.
 
 ### OQ-03: RSA size limits in Protocol 2
 
-**Status:** OPEN
+**Status:** DECIDED
 
-**Deferred to Stage 6 (owner).** Stage 2 only enforces the 190-byte OAEP limit. Data is never split into
-blocks.
+**Decision (owner, Stage 6, approved by the owner; not yet confirmed by the instructor):** Messages 1 to 3 use raw
+bytes inside RSA-OAEP (at most 96 bytes with the longest IDs, far below 190). Message 4 is a hybrid
+construction (option 2 of PROTOCOL_SPECIFICATION.md section 5). It is a modern adaptation of the
+four-message structure of the PDF, not the literal E(PU<sub>b</sub>, E(PR<sub>a</sub>, Km)). A signs the
+context and Km with RSA-PSS, encrypts Km and the signature (288 bytes) with AES-256-GCM under a
+one-time key Kt, and wraps Kt with RSA-OAEP. Kt is independent of Km and is never used as Km or Ks.
+Nothing is split into RSA blocks. The responder identity ID<sub>B</sub> is also added to message 2
+(security adaptation). This resolves OQ-03 for the working design only: the instructor has not
+confirmed it, and OQ-01 and OQ-02 stay open for confirmation.
 
 **Source:** p.3; F-07; sizes in PROTOCOL_SPECIFICATION.md section 5.
 
 **Problem:** RSA-2048 with OAEP and SHA-256 encrypts at most 190 bytes. Message 4 needs 256 bytes for
-E(PR<sub>a</sub>, Km) and 288 bytes for Km plus a PSS signature. It cannot be built as drawn. Messages
-1 to 3 fit, but only if ID<sub>A</sub> is short.
-
-**Options:** the four options of PROTOCOL_SPECIFICATION.md section 5: (1) encrypt, then sign; (2) hybrid
-wrapping; (3) split into two blocks; (4) a 4096-bit key for B.
-
-**Suggestion:** Option 1 or option 2. Option 1 also binds Km to the nonces and identities, which closes
-the weakness of message 4 listed in SECURITY_REQUIREMENTS.md section 13. Both change the nesting of the
-figure and must be approved.
-
-**Decides:** Team and instructor. Must be decided before Stage 6.
+E(PR<sub>a</sub>, Km) and 288 bytes for Km plus a PSS signature. It cannot be built as drawn.
 
 ### OQ-04: Is the "simplified X.509" a real X.509 certificate?
 

@@ -3,11 +3,11 @@
 A Python application that lets two clients obtain certificates from a Certificate Authority and then
 establish a master key and a session key, following the three protocols given by the instructor.
 
-> **Status: Stage 5 of 12.** The repository contains the documentation, the development environment,
+> **Status: Stage 6 of 12.** The repository contains the documentation, the development environment,
 > the tests, the cryptographic primitives (`core/crypto`), the TCP infrastructure (`core/networking`),
-> X.509 certificates, the Certificate Authority and the first protocol: certificate request, exchange and
-> verification between Client A and Client B (terminal applications).
-> **The Master Key and Session Key protocols and the GUI do not exist yet.**
+> X.509 certificates, the Certificate Authority, certificate request, exchange and verification between
+> Client A and Client B, and the Master Key protocol (Protocol 2, terminal applications).
+> **The Session Key protocol and the GUI do not exist yet.**
 
 ## Purpose
 
@@ -137,10 +137,12 @@ Run everything from the project root, each program in its own terminal, with the
 5. Press Enter in the Client B terminal: it requests and verifies its certificate and then listens.
 6. Press Enter in the Client A terminal to request its certificate, then Enter again to exchange
    certificates with Client B. Both clients verify the certificate of the other against the trusted CA.
-   Failed steps can be repeated with Enter. Client A ends after the exchange; stop the others with Ctrl+C.
+   The Master Key protocol (four messages) then runs on the same connection. A prints "Master key sent",
+   B prints "Master key accepted". The key itself is never printed. Failed steps can be repeated with
+   Enter. Client A ends after the protocol; stop the others with Ctrl+C.
 
 The CA creates a new key every time it starts, so after a CA restart the `[trust]` values must be replaced.
-Master Key and Session Key protocols are not implemented yet.
+The Session Key protocol is not implemented yet.
 
 ## Documentation
 

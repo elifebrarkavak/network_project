@@ -12,7 +12,7 @@ Status values: `PLANNED`, `IN_PROGRESS`, `READY_FOR_MANUAL_VERIFICATION`, `COMPL
 | 3 | TCP Networking Infrastructure | COMPLETED |
 | 4 | Certificate Authority | COMPLETED |
 | 5 | Certificate Exchange and Verification | COMPLETED |
-| 6 | Master Key Establishment Protocol | PLANNED |
+| 6 | Master Key Establishment Protocol | COMPLETED |
 | 7 | Session Key Establishment Protocol | PLANNED |
 | 8 | Graphical User Interface | PLANNED |
 | 9 | Encrypted Messaging — Optional Extension | PLANNED |
@@ -175,24 +175,27 @@ loopback tests of the CA server and of the real CA process.
 
 ## Stage 6: Master Key Establishment Protocol
 
-**Status:** PLANNED
+**Status:** COMPLETED
 
 **Objective:** Implement Protocol 2 and obtain Km.
 
 **Scope:**
-- Protocol 2 for the initiator and the responder, using the verified certificates of Stage 5.
+- `core/protocols/master_key_exchange.py`: the four messages, the initiator and the responder state machines and the I/O functions. Helpers: `encoding.py`, `exceptions.py`.
+- `apps/client_common`: the Master Key protocol runs on the connection of the certificate exchange.
+- No Session Key protocol, no fifth message, no key confirmation (Stage 7).
 
-**Dependencies:** Stage 5. OQ-01, OQ-02, OQ-03 and OQ-08 decided.
+**Dependencies:** Stage 5. OQ-01, OQ-02, OQ-03 and OQ-08 have working designs (not confirmed by the instructor).
 
-**Expected deliverables:** The Protocol 2 state machines and tests.
+**Expected deliverables:** The Protocol 2 state machines, the client integration and tests.
 
 **Acceptance criteria:**
-- Both clients hold the same Km.
-- The messages and the checks match PROTOCOL_SPECIFICATION.md as approved.
+- Both clients hold the same 32-byte Km. A reports "sent", B reports "accepted" (separate states).
+- B accepts Km only after RSA-OAEP, AES-GCM tag and AAD, RSA-PSS signature and session context are all valid.
+- Wrong nonce, identity, order, repeated or replayed message, tampered data and a failed certificate check stop the run and close the connection.
 
-**Automated tests:** Full run, wrong nonce, replayed message 4, wrong order, wrong key, tampered message.
+**Automated tests:** State machines in memory, loopback runs with CA, Client A and Client B, wire-level misbehaviour, timeouts, concurrent connections, the real programs.
 
-**Manual verification:** Compare the Km fingerprints on both clients.
+**Manual verification:** Run the CA and two clients in three terminals (see README). The key is never printed, so compare nothing by eye: look for "Master key sent" (A) and "Master key accepted" (B).
 
 **Security considerations:** SEC-018 to SEC-024, SEC-029 to SEC-031.
 
